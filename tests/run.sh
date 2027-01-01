@@ -9,7 +9,7 @@ trap 'rm -rf "$T"' EXIT
 export HOME="$T/home" NO_COLOR=1
 unset CLAUDE_CONFIG_DIR
 # Fixed versions, so that nothing is looked up over the network.
-export SPECKIT_VERSION=1.5.1 COMPANION_VERSION=0.45.0
+export SPECKIT_VERSION=1.5.1 COMPANION_VERSION=0.45.0 TDD_VERSION=0.3.0
 mkdir -p "$HOME" "$T/bin"
 export PATH="$T/bin:$PATH"
 git config --global user.email test@example.com

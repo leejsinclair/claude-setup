@@ -75,6 +75,7 @@ doctor() {
       problem "Spec Kit files are from ${version:-an unknown version}, older than specify $cli"
     else ok "Spec Kit $version"; fi
     resolve_version COMPANION_VERSION "$COMPANION_REPO" speckit-ext-v
+    resolve_version TDD_VERSION "$TDD_REPO" v
     while read -r kind id want tool; do check_part "$kind" "$id" "$want" "$tool"; done <<P
 extension companion $COMPANION_VERSION yes
 extension integrated-tdd $TDD_VERSION yes

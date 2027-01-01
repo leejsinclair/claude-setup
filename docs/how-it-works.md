@@ -30,10 +30,10 @@ hooks and skills. Everything else is installed from the repository that maintain
 
 ## How the script behaves
 
-- **Spec Kit and Companion follow their latest release.** They release several times a month, so
+- **Spec Kit, Companion and Integrated TDD follow their latest release.** They release often, so
   fixed versions here would need constant updates. When the latest version can't be looked up, for
   example offline, what is installed stays and the script says so.
-- **Integrated TDD, grill-specify and the third-party skills are pinned** in `versions.env`, so
+- **grill-specify and the third-party skills are pinned** in `versions.env`, so
   changing them is deliberate. uv, Claude Code and the plugins are not pinned.
 - **Older parts are reported, not upgraded,** unless you add `--upgrade`. An upgrade rewrites files
   in the project, so you choose when.

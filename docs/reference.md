@@ -20,7 +20,7 @@ Run from a checkout as `./setup.sh`, or pipe `setup.sh` from `curl` to `bash -s 
 | `--with grill` | Also install [grill-specify](https://github.com/leejsinclair/speckit-grill-specify) |
 | `--with node`, `--with python` | Set up linting although the folder has no `package.json` or Python files yet |
 | `--no-reviews` | Leave out the SonarQube and Strata review plugins |
-| `--upgrade` | Update older parts: Spec Kit and Companion to their latest release, the rest to `versions.env` |
+| `--upgrade` | Update older parts: Spec Kit, Companion and Integrated TDD to their latest release, the rest to `versions.env` |
 | `--force` | Continue although `.claude` or `.specify` has uncommitted changes |
 | `--dry-run` | Show what would change |
 | `--yes` | Install system packages without asking |
@@ -145,4 +145,4 @@ them on what you staged.
 | `QUALITY_CCN`, `QUALITY_LENGTH` | Change the lizard limits |
 | `SONAR_REVIEW_DISABLE=1`, `STRATA_REVIEW_DISABLE=1` | Turn a review off |
 | `SONAR_REVIEW_MAX_WAIT` | Seconds to wait for SonarQube (default 240) |
-| `SPECKIT_VERSION`, `COMPANION_VERSION` | Use this version instead of the latest, when running `setup.sh` |
+| `SPECKIT_VERSION`, `COMPANION_VERSION`, `TDD_VERSION` | Use this version instead of the latest, when running `setup.sh` |

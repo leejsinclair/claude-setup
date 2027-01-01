@@ -141,8 +141,10 @@ setup_project() {
     resolve_version COMPANION_VERSION "$COMPANION_REPO" speckit-ext-v
     ensure_part extension companion "$COMPANION_VERSION" \
       "${COMPANION_REPO%.git}/releases/download/speckit-ext-v$COMPANION_VERSION/companion-$COMPANION_VERSION.zip" || failed=1
-    ensure_part extension integrated-tdd "$TDD_VERSION" "$TDD_URL" || failed=1
-    ensure_part preset integrated-tdd "$TDD_VERSION" "$TDD_URL" || failed=1
+    resolve_version TDD_VERSION "$TDD_REPO" v
+    local tdd_url="${TDD_REPO%.git}/releases/download/v$TDD_VERSION/speckit-tdd-integrated-$TDD_VERSION.zip"
+    ensure_part extension integrated-tdd "$TDD_VERSION" "$tdd_url" || failed=1
+    ensure_part preset integrated-tdd "$TDD_VERSION" "$tdd_url" || failed=1
     if [[ -n $WITH_GRILL ]]; then
       ensure_part extension grill-specify "$GRILL_VERSION" "$GRILL_URL" || failed=1
     fi
