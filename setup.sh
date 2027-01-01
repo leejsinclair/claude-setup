@@ -52,12 +52,32 @@ Options:
 U
 }
 
+# download URL DIR: unpack the repository into DIR. On failure, remove DIR and stop.
+download() {
+  if ! curl -fsSL "$1" | tar -xz --strip-components=1 -C "$2"; then
+    rm -rf "$2"
+    echo "error: could not download $1" >&2
+    exit 1
+  fi
+}
+
 # bootstrap ARGS...: used when the script is piped from curl. Only this file exists
 # then, so download the whole repository and run its setup.sh with the same arguments.
 # It uses curl and tar because a new machine may not have git yet.
+# With --dry-run the download goes to a temporary folder, which is removed afterwards.
 bootstrap() {
-  local dest="${XDG_DATA_HOME:-$HOME/.local/share}/claude-setup" tmp
+  local dest="${XDG_DATA_HOME:-$HOME/.local/share}/claude-setup" tmp arg
   local url="https://github.com/leejsinclair/claude-setup/archive/refs/heads/main.tar.gz"
+  # The options are not read yet, and a dry run must not touch $dest.
+  for arg in "$@"; do
+    [[ $arg == --dry-run ]] || continue
+    tmp=$(mktemp -d)
+    # shellcheck disable=SC2064  # expand now: tmp is local
+    trap "rm -rf '$tmp'" EXIT
+    download "$url" "$tmp"
+    bash "$tmp/setup.sh" "$@" </dev/null
+    exit
+  done
   # $dest is replaced below. The .downloaded marker shows that an earlier run made it,
   # so a folder or checkout of your own is never deleted.
   if [[ -e $dest && ! -f $dest/.downloaded ]]; then
@@ -68,11 +88,7 @@ bootstrap() {
   # Download next to $dest and swap it in only when complete, so that a broken
   # download leaves the previous copy in place.
   tmp=$(mktemp -d "$dest.XXXXXX")
-  if ! curl -fsSL "$url" | tar -xz --strip-components=1 -C "$tmp"; then
-    rm -rf "$tmp"
-    echo "error: could not download $url" >&2
-    exit 1
-  fi
+  download "$url" "$tmp"
   touch "$tmp/.downloaded"
   rm -rf "$dest"
   mv "$tmp" "$dest"

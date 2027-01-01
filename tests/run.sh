@@ -43,6 +43,16 @@ for t in v0.9.0 v0.10.0 v0.11.0-rc1 ext-v2.0.0; do git -C "$T/tags" tag "$t"; do
 check "latest: highest release, by version order, for that prefix" [ "$(latest_version "$T/tags" v)" = 0.10.0 ]
 check "latest: nothing when the repository cannot be read" [ -z "$(latest_version "$T/missing" v)" ]
 
+# --- piped from curl: a stand-in download of this checkout
+mkdir -p "$T/curl"
+tar -czf "$T/repo.tar.gz" -C "$ROOT/.." --exclude=.git "$(basename "$ROOT")"
+printf '#!/bin/sh\ncat "%s"\n' "$T/repo.tar.gz" >"$T/curl/curl"
+chmod +x "$T/curl/curl"
+piped() { (cd "$T" && PATH="$T/curl:$PATH" XDG_DATA_HOME="$T/data" TMPDIR="$T/curl" bash -s -- "$@" <"$ROOT/setup.sh"); }
+check "piped dry run: runs the downloaded setup" piped machine --dry-run
+check "piped dry run: installs no copy" [ ! -e "$T/data" ]
+check "piped dry run: removes the download" [ "$(ls "$T/curl")" = curl ]
+
 # --- duplicate hooks
 cat >"$T/dup" <<'J'
 {"other": 1, "hooks": {
