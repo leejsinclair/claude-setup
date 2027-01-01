@@ -30,7 +30,7 @@ install_tools() {
   if have claude; then ok "Claude Code"; else run "install Claude Code" run_installer https://claude.ai/install.sh bash; fi
 
   local from="git+https://github.com/github/spec-kit.git@v$SPECKIT_VERSION"
-  current=$(have specify && specify_version || true)
+  current=$(specify_version || true)
   if [[ -z $current ]]; then
     run "install specify $SPECKIT_VERSION" uv tool install specify-cli --from "$from"
   elif version_lt "$current" "$SPECKIT_VERSION"; then
