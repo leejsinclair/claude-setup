@@ -36,7 +36,7 @@ if you use SonarQube.
 
 ## What you get
 
-**Machine**
+### Machine
 
 - uv, Claude Code and the `specify` CLI
 - defaults from `user/settings.json`; values already on the machine win, and the old file
@@ -45,7 +45,7 @@ if you use SonarQube.
 - skills: [research](https://github.com/Weizhena/deep-research-skills) and [find-skills](https://github.com/vercel-labs/skills)
 - VS Code extensions: Claude Code and SpecKit Companion
 
-**Project**
+### Project
 
 - Spec Kit for Claude Code
 - [SpecKit Companion](https://github.com/alfredoperez/speckit-companion)
@@ -55,7 +55,7 @@ if you use SonarQube.
   the review when their server is not running. Setting up those servers is described in
   their own repositories.
 
-**The `lee-toolkit` plugin**
+### The `lee-toolkit` plugin
 
 To install only the plugin: `/plugin install lee-toolkit --marketplace leejsinclair/claude-setup`
 
@@ -76,12 +76,16 @@ To install only the plugin: `/plugin install lee-toolkit --marketplace leejsincl
 | Your own settings | `user/settings.json` |
 | Secrets | Never here. Use each project's `.env` |
 
-## Test
+## Lint and test
 
 ```sh
-tests/run.sh             # seconds, no network
-tests/clean-machine.sh   # full run in an Ubuntu container
+pre-commit install           # once per clone: lint changed files at each commit
+pre-commit run --all-files   # lint every shell and Markdown file now
+tests/run.sh                 # seconds, no network
+tests/clean-machine.sh       # full run in an Ubuntu container
 ```
+
+If you don't have pre-commit: `uv tool install pre-commit`. CI runs the same linters and tests.
 
 ## Licence
 
