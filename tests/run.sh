@@ -48,13 +48,20 @@ check "dedupe: keeps the marked copy, other matchers and other settings" jq -e '
   and .hooks.PreToolUse[1].matcher == "Bash" and (.hooks.Stop[0].hooks | length == 2)' <(dedupe_hooks "$T/dup")
 check "dedupe: a file without hooks is unchanged" jq -e '. == {a:1}' <(dedupe_hooks "$T/keep")
 
-# --- pkill guard
-for c in 'pkill -f node' 'pkill --full node' 'ls; pkill -9f node' 'pkill -u me -f x'; do
-  check "pkill guard blocks: $c" exits 2 hook block-pkill.sh "$(cmd "$c")"
-done
-for c in 'pkill node' 'kill 123' 'pkill node; rm -f x' 'ls -f'; do
-  check "pkill guard allows: $c" exits 0 hook block-pkill.sh "$(cmd "$c")"
-done
+# --- command guard: all cases in one process, then the hook as Claude Code starts it
+check "guard: every case in guard_cases.py" python3 "$ROOT/tests/guard_cases.py"
+GUARD=$(jq -r '.hooks.PreToolUse[0].hooks[0].command' "$ROOT/plugin/hooks/hooks.json")
+guard() { cmd "$1" | CLAUDE_PLUGIN_ROOT="$ROOT/plugin" /bin/bash -c "$GUARD"; }
+check "guard hook: refuses pkill -f" exits 2 guard 'pkill -f node'
+check "guard hook: asks about a folder outside the project" jq -e '.hookSpecificOutput
+  | .permissionDecision == "ask" and .hookEventName == "PreToolUse"' <(guard 'sudo rm -rf /var/lib/x')
+check "guard hook: says nothing about a normal command" [ -z "$(guard 'rm -rf "$(mktemp -d)"; ls')" ]
+check "guard hook: can be turned off" env COMMAND_GUARD_DISABLE=1 python3 "$ROOT/plugin/hooks/guard.py" <<<"$(cmd 'pkill -f node')"
+check "guard hook: bad input is reported, not blocked" jq -e '.systemMessage | test("skipped")' \
+  <(python3 "$ROOT/plugin/hooks/guard.py" <<<'not json')
+mkdir "$T/empty"
+check "guard hook: without python3 it steps aside and says so" jq -e '.systemMessage | test("python3")' \
+  <(PATH="$T/empty" /bin/bash -c "$GUARD")
 
 # --- Mermaid check
 printf '```mermaid\ngraph TD\n```\n' >"$T/d.md"

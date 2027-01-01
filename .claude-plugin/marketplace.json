@@ -6,7 +6,7 @@
     {
       "name": "lee-toolkit",
       "source": "./plugin",
-      "description": "Hooks and skills used in every project: pkill guard, Mermaid check, pull request skill."
+      "description": "Hooks and skills used in every project: command guard, Mermaid check, pull request skill."
     }
   ]
 }

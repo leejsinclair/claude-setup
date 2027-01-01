@@ -11,6 +11,13 @@ repos:
         args: [-x]  # also follow files loaded with "source"
         require_serial: true  # one run for all files, so results do not depend on batching
 
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: 580f4ecf88124e8226fb96231fe92f115d14b339  # frozen: v0.17.8
+    hooks:
+      - id: ruff-check
+        name: Python lint
+        args: [--no-cache, --line-length=100, "--select=E,F,W,B"]
+
   - repo: https://github.com/DavidAnson/markdownlint-cli2
     rev: f9ea9a3fc0aa417e7aa0eef0d2477acbc75278c3  # frozen: v0.25.0
     hooks:

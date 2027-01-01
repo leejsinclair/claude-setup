@@ -1,7 +1,7 @@
 {
   "name": "lee-toolkit",
-  "version": "0.1.0",
-  "description": "Hooks and skills used in every project: pkill guard, Mermaid check, pull request skill.",
+  "version": "0.2.0",
+  "description": "Hooks and skills used in every project: command guard, Mermaid check, pull request skill.",
   "license": "MIT",
   "author": { "name": "Lee Sinclair" }
 }

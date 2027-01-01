@@ -92,7 +92,7 @@ To install only the plugin: `/plugin install lee-toolkit --marketplace leejsincl
 
 | Part | What it does |
 |---|---|
-| `block-pkill.sh` | Refuses `pkill -f`, which can stop unrelated programs |
+| `guard.py` | Asks you before destructive shell commands. See [Guard rails](#guard-rails) |
 | `check-mermaid.sh` | Reports syntax errors in the Mermaid diagrams of edited Markdown files. Needs Node.js |
 | `/lee-toolkit:pr-create` | Commits, pushes and opens a pull request |
 
@@ -155,8 +155,8 @@ sequenceDiagram
 
   loop While Claude works
     alt Shell command
-      Claude->>Checks: pkill guard, before it runs
-      Checks-->>Claude: Allowed, or refused
+      Claude->>Checks: Command guard, before it runs
+      Checks-->>Claude: Allowed, refused, or asks you first
     else File edit
       Claude->>Checks: TDD gate, before the edit
       Checks-->>Claude: Allowed, or refused
@@ -178,18 +178,49 @@ The three end-of-turn steps start together; the diagram lists them one by one.
 | When | What runs | Can it stop Claude? |
 |---|---|---|
 | You send a prompt | Companion | No, it records that a step started |
-| Before a shell command | pkill guard | Yes, it refuses `pkill -f` |
+| Before a shell command | Command guard | Yes, it asks you before a destructive command and refuses a few |
 | Before an edit | Integrated TDD gate | Yes, when a task is marked complete without passing its checks, or the plan or evidence files it relies on would be damaged |
 | After an edit | Mermaid check | It sends syntax errors back to be fixed |
 | End of a turn | Companion | No, it records that a step finished |
 | End of a turn | SonarQube review | Claude waits for it, and is asked to fix serious issues |
 | End of a turn | Strata review | No, it runs in the background and sends hints |
 
-When a tool or server is missing, the Mermaid check and both reviews step aside. They are
+When a tool or server is missing, the command guard, the Mermaid check and both reviews step aside. They are
 there to help, and a helper that fails for unrelated reasons soon gets switched off.
 
 The TDD gate does the opposite: if it cannot read the evidence, it refuses. Its purpose is
 that no task counts as complete without proof, so "could not check" must not pass.
+
+### Guard rails
+
+The command guard stops the mistakes that can't be undone and leaves ordinary work alone.
+
+| | Asks you first | Runs without asking |
+|---|---|---|
+| Files | `rm -rf` outside the project and temporary folders, on `.git`, on everything in the project, or on a path it can't work out. The same for `find -delete` | `rm -rf dist`, `rm -rf /tmp/work` |
+| Git | `push --force`, `reset --hard`, `clean -f`, discarding all changes, dropping a stash | `push --force-with-lease`, restoring one file |
+| Databases | `DROP DATABASE`, `DROP SCHEMA`, `DROP TABLE`, `TRUNCATE`, `DELETE` without `WHERE`, `dropdb`, and the reset commands of Prisma, Drizzle, Supabase, Rails, Django and Laravel | The same words in a commit message, a search, or a migration file being written |
+| Docker | Deleting volumes, including `compose down -v` | `compose down`, `image prune` |
+| Cloud | `terraform destroy` and similar, `gh repo delete`, deleting a Kubernetes namespace or an S3 bucket | Everything else |
+
+It refuses outright what has almost no valid use here: formatting or overwriting a disk,
+a fork bomb, and `pkill -f`, which also stops unrelated programs.
+
+- **It asks instead of refusing** because you do sometimes need to reset a development
+  database. When nobody is there to answer, the command does not run.
+- **It asks rarely** because frequent questions get approved without reading. Replaying
+  about 5,600 commands from earlier sessions, it stopped 7, all of them correctly.
+- **It adds to Claude Code's own checks.** Claude Code already asks before `rm` on the home
+  or project folder, and auto mode blocks some of the Git commands. The guard works the
+  same in every permission mode, and covers databases and Docker too.
+
+It is a safety net, not a security boundary. It reads the command, so it can't see what a
+script does, or SQL sent by your application or an MCP tool. Two habits protect you more:
+
+- Keep production credentials out of a local `.env`. Claude can't delete what it can't reach.
+- Keep a backup that the credentials on this PC can't delete, and try restoring it once.
+
+To turn the guard off, start Claude with `COMMAND_GUARD_DISABLE=1`.
 
 ## Where things belong
 
@@ -206,7 +237,7 @@ that no task counts as complete without proof, so "could not check" must not pas
 
 ```sh
 pre-commit install           # once per clone: lint changed files at each commit
-pre-commit run --all-files   # lint every shell and Markdown file now
+pre-commit run --all-files   # lint every shell, Python and Markdown file now
 tests/run.sh                 # seconds, no network
 tests/clean-machine.sh       # full run in an Ubuntu container
 tests/clean-machine.sh arch  # the same on Arch
