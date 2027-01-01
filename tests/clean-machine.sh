@@ -1,11 +1,18 @@
 #!/usr/bin/env bash
-# Full run on a clean Ubuntu, with real downloads. Needs Docker; takes a few minutes.
+# Full run on a clean system, with real downloads. Needs Docker; takes a few minutes.
 # The container has its own HOME, so your setup is not touched.
+#   usage: tests/clean-machine.sh [debian|arch]      (default: debian, using Ubuntu)
 set -euo pipefail
+case ${1:-debian} in
+  debian) image=ubuntu:24.04 prepare='apt-get update -qq && apt-get install -y -qq curl ca-certificates >/dev/null' ;;
+  # A new image has no package list; a real Arch system has one.
+  arch) image=archlinux:latest prepare='pacman -Syu --noconfirm >/dev/null' ;;
+  *) echo "usage: $0 [debian|arch]" >&2; exit 2 ;;
+esac
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-docker run --rm -i -v "$ROOT:/src:ro" ubuntu:24.04 bash -s <<'C'
+docker run --rm -i -v "$ROOT:/src:ro" -e PREPARE="$prepare" "$image" bash -s <<'C'
 set -euo pipefail
-apt-get update -qq && apt-get install -y -qq curl ca-certificates >/dev/null
+eval "$PREPARE"
 mkdir /root/demo
 cp -r /src /root/setup
 export CLAUDE_SETUP_MARKETPLACE=/root/setup PATH="/root/.local/bin:$PATH"

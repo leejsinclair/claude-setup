@@ -21,7 +21,11 @@ jobs:
         run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest git /repo --redact
   clean-machine:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [debian, arch]
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - run: tests/clean-machine.sh
+      - run: tests/clean-machine.sh ${{ matrix.distro }}

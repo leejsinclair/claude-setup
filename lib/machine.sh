@@ -3,23 +3,37 @@
 
 CLAUDE_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 
+# install_packages: the basic tools, with apt (Debian, Ubuntu) or pacman (Arch).
+# Other distributions get a list of what is missing.
 install_packages() {
-  local missing=() tool sudo=()
+  local missing=() packages=() tool manager="" sudo=()
   for tool in git curl jq python3 unzip; do have "$tool" || missing+=("$tool"); done
   if ((${#missing[@]} == 0)); then ok "git, curl, jq, python3, unzip"; return; fi
-  have apt-get || die "install these first, then run this again: ${missing[*]}"
+  if have apt-get; then manager=apt; elif have pacman; then manager=pacman; else
+    die "install these first, then run this again: ${missing[*]}"
+  fi
+  packages=("${missing[@]}")
+  # Arch calls the Python 3 package "python".
+  [[ $manager != pacman ]] || packages=("${packages[@]/#python3/python}")
   if [[ -n $DRY_RUN ]]; then
+    printf '  would    install with %s: %s\n' "$manager" "${packages[*]}"
     # jq is needed to work out the rest.
-    printf '  would    install with apt: %s\n' "${missing[*]}"
     have jq || die "the dry run cannot continue without jq"
     return
   fi
   ((EUID == 0)) || sudo=(sudo)
-  confirm "Install with apt: ${missing[*]}?" ||
-    die "not installed: ${missing[*]} (use --yes to install without asking)"
-  "${sudo[@]}" apt-get update -qq
-  "${sudo[@]}" env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${missing[@]}" ca-certificates >/dev/null
-  changed "installed ${missing[*]}"
+  confirm "Install with $manager: ${packages[*]}?" ||
+    die "not installed: ${packages[*]} (use --yes to install without asking)"
+  if [[ $manager == apt ]]; then
+    "${sudo[@]}" apt-get update -qq
+    "${sudo[@]}" env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${packages[@]}" ca-certificates >/dev/null
+  else
+    # No "pacman -Sy" here: refreshing the package list without upgrading the system
+    # is unsupported on Arch and can break it.
+    "${sudo[@]}" pacman -S --needed --noconfirm "${packages[@]}" >/dev/null ||
+      die "pacman failed. Update the system with 'sudo pacman -Syu', then run this again."
+  fi
+  changed "installed ${packages[*]}"
 }
 
 run_installer() { curl -fsSL "$1" | "$2"; }

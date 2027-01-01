@@ -1,6 +1,6 @@
 # claude-setup
 
-One script that sets up Claude Code on a Linux or WSL machine, and
+One script that sets up Claude Code on a Linux or WSL machine (Debian-based or Arch-based), and
 [Spec Kit](https://github.com/github/spec-kit) in a project.
 
 ## Use
@@ -51,6 +51,8 @@ if you use SonarQube.
 
 ### Machine
 
+- git, curl, jq, python3 and unzip if missing, with `apt` (Debian, Ubuntu) or `pacman`
+  (Arch). On other distributions, the script lists what to install.
 - uv, Claude Code and the `specify` CLI
 - defaults from `user/settings.json`; values already on the machine win, and the old file
   is backed up
@@ -96,6 +98,7 @@ pre-commit install           # once per clone: lint changed files at each commit
 pre-commit run --all-files   # lint every shell and Markdown file now
 tests/run.sh                 # seconds, no network
 tests/clean-machine.sh       # full run in an Ubuntu container
+tests/clean-machine.sh arch  # the same on Arch
 ```
 
 If you don't have pre-commit: `uv tool install pre-commit`. CI runs the same linters and tests.
