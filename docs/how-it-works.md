@@ -47,6 +47,50 @@ hooks and skills. Everything else is installed from the repository that maintain
 - **It removes duplicate hooks.** Some projects had the Integrated TDD check registered twice, so
   it ran twice for every edit.
 
+## Acceptance criteria drive the tests
+
+A model that writes the code first and the tests second tends to test what it wrote, mistakes
+included, and can report success without proof. [Integrated
+TDD](https://github.com/leejsinclair/speckit-tdd-integrated) reverses the order, so what counts as
+correct is settled from your specification before there is any code.
+
+```mermaid
+flowchart LR
+  spec["Acceptance criteria<br/>spec.md"] --> items["Given, When, Then<br/>behaviour checklist"]
+  items --> red["Test fails"]
+  red --> green["Code written,<br/>test passes"]
+  green --> done["Task marked<br/>complete"]
+```
+
+- **The behaviours are written at planning time**, from the specification, in its own terms and
+  without naming code. You can compare the two before implementation starts.
+- **Every requirement and acceptance scenario is traced** to a behaviour, a way to verify it and a
+  task, or is exempted with a reason. A script checks the links, so this does not rest on the model's
+  word.
+- **A failing run comes before the passing one.** A test that never failed has not shown that it can
+  detect a missing feature. Where a test passes first time, that is recorded as an exception.
+- **The script that runs the tests writes the evidence.** Claude's edit tools can't change it, and a
+  task can't be marked complete without it.
+- **Behaviours are fixed at the first test run.** Changing one later has to be recorded, and needs
+  your approval if it changes what the feature does.
+
+This is behaviour-driven in how the behaviours are written and traced, not in tooling: there are no
+`.feature` files, and ordinary tests in your project's framework verify them.
+
+It narrows the room for a false success but does not close it:
+
+- **Nothing checks that a test matches its behaviour.** The script checks ids, links, quotes and
+  test runs, not what a test asserts. A weak test can pass every check, so compare the tests with the
+  acceptance criteria when you review a feature.
+- The behaviour wording is not judged either, and nothing makes Claude wait while you read it.
+- A shell command can edit the task list around the block. The later checks report it.
+- A project with no test tooling still completes, and the report says nothing was verified by tests.
+- It applies to features planned with `/speckit-plan`. Code you ask for in ordinary chat is not
+  covered.
+
+The [Integrated TDD known limits](https://github.com/leejsinclair/speckit-tdd-integrated#known-limits)
+lists the rest.
+
 ## What happens while Claude works
 
 ```mermaid

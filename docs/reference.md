@@ -54,8 +54,10 @@ Exit codes: `0` success, `1` a step failed or `doctor` found problems, `2` wrong
 - Spec Kit for Claude Code, from the installed `specify`
 - [SpecKit Companion](https://github.com/alfredoperez/speckit-companion), which tracks each step of
   a feature
-- [Integrated TDD](https://github.com/leejsinclair/speckit-tdd-integrated), which requires tests to
-  pass before a task counts as complete
+- [Integrated TDD](https://github.com/leejsinclair/speckit-tdd-integrated), which turns acceptance
+  criteria into Given, When, Then behaviours and requires evidence of a failing then passing test
+  before a task counts as complete. See
+  [why](how-it-works.md#acceptance-criteria-drive-the-tests)
 - [sonar-review](https://github.com/leejsinclair/sonarhook) and
   [strata-review](https://github.com/leejsinclair/strata-setup), code reviews by a SonarQube server
   and a local Strata model, for you only. See

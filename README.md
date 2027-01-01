@@ -14,7 +14,10 @@ You get:
   gets the findings in the same session. Both are optional:
   [what they add](docs/how-it-works.md#what-the-two-reviews-add).
 - **A spec-first way to build features.** [Spec Kit](https://github.com/github/spec-kit) takes a
-  feature from a written specification to a plan, tasks and code, with tests written first.
+  feature from a written specification to a plan, tasks and code.
+- **Tests that come from your acceptance criteria.** Each one becomes a Given, When, Then behaviour
+  that needs a test, seen to fail before the code is written. This keeps Claude honest about what
+  works: [how](docs/how-it-works.md#acceptance-criteria-drive-the-tests).
 
 These are one person's choices. The script also applies the author's
 [settings](user/settings.json) (model, theme, notifications) and
@@ -82,10 +85,10 @@ Start `claude` in the project and run these in order, reading what each one writ
 
 | Command | What it produces |
 |---|---|
-| `/speckit-specify <what you want>` | A specification of the feature |
-| `/speckit-plan` | A technical plan, including how each requirement will be verified |
+| `/speckit-specify <what you want>` | A specification of the feature, with its acceptance scenarios |
+| `/speckit-plan` | A technical plan, how each requirement will be verified, and a behaviour checklist to review |
 | `/speckit-tasks` | An ordered task list, tests first |
-| `/speckit-implement` | The code, one verified task at a time |
+| `/speckit-implement` | For each behaviour, a failing test, then the code that passes it |
 
 To try this on a small example, follow [your first feature](docs/first-feature.md).
 
