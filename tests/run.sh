@@ -127,6 +127,19 @@ before=$(snapshot "$T/p2")
 check "project: second run succeeds" "$ROOT/setup.sh" project "$T/p2" --no-reviews
 check "project: second run changes nothing" [ "$before" = "$(snapshot "$T/p2")" ]
 
+# The doctor when no latest version can be looked up, as when offline.
+offline_doctor() {
+  GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.$T/missing/.insteadOf" GIT_CONFIG_VALUE_0=https://github.com/ \
+    COMPANION_VERSION=latest TDD_VERSION=latest "$ROOT/setup.sh" doctor "$1" 2>&1 || true
+}
+mkdir -p "$T/bare/.specify"
+offline_doctor "$T/bare" >"$T/bare.out"
+offline_doctor "$T/p2" >"$T/p2.out"
+check "doctor offline: missing parts are still reported" bash -c \
+  'grep -q "extension companion is not installed" "$1" && grep -q "preset integrated-tdd is not installed" "$1"' _ "$T/bare.out"
+check "doctor offline: installed parts are not called old" bash -c \
+  'grep -q "ok .*preset integrated-tdd 0.3.0" "$1" && ! grep -q "older than yes" "$1"' _ "$T/p2.out"
+
 # An upgrade is forced over what a preset rewrote, but not over an edit by hand.
 stub specify 'case "$*" in
   --version) echo "specify 1.5.1" ;;
