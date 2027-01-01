@@ -79,9 +79,10 @@ This is behaviour-driven in how the behaviours are written and traced, not in to
 
 It narrows the room for a false success but does not close it:
 
-- **Nothing checks that a test matches its behaviour.** The script checks ids, links, quotes and
-  test runs, not what a test asserts. A weak test can pass every check, so compare the tests with the
-  acceptance criteria when you review a feature.
+- **No script checks what a test asserts.** It checks ids, links, quotes and test runs, so a weak
+  test can pass every gate. When every task is complete, a fresh agent compares the tests with your
+  specification and saves its verdicts to `tests/spec-alignment.md`. That is a model's judgement: it
+  can be wrong either way, and it blocks nothing, so read the verdicts when you review a feature.
 - The behaviour wording is not judged either, and nothing makes Claude wait while you read it.
 - A shell command can edit the task list around the block. The later checks report it.
 - A project with no test tooling still completes, and the report says nothing was verified by tests.
