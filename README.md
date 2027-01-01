@@ -33,6 +33,8 @@ Setup has two halves. Running `setup.sh` without a command does both, machine fi
 `project` needs the tools that `machine` installs, so on a new computer run `machine`
 first, or both together. [What you get](#what-you-get) lists what each one installs.
 
+### Options
+
 | Option | Effect |
 |---|---|
 | `--with grill` | Also install [grill-specify](https://github.com/leejsinclair/speckit-grill-specify) |
@@ -93,6 +95,70 @@ To install only the plugin: `/plugin install lee-toolkit --marketplace leejsincl
 | `block-pkill.sh` | Refuses `pkill -f`, which can stop unrelated programs |
 | `check-mermaid.sh` | Reports syntax errors in the Mermaid diagrams of edited Markdown files. Needs Node.js |
 | `/lee-toolkit:pr-create` | Commits, pushes and opens a pull request |
+
+## How it works, and why
+
+```mermaid
+flowchart LR
+  repo["claude-setup<br/>script, pinned versions,<br/>settings, lee-toolkit"]
+  other["Other repositories<br/>Spec Kit, extensions,<br/>review plugins, skills"]
+  home["Your home folder<br/>applies to every project"]
+  proj["A project folder<br/>.claude and .specify, committed"]
+  repo -- "setup.sh machine" --> home
+  repo -- "setup.sh project" --> proj
+  other --> home
+  other --> proj
+```
+
+This repo holds only what is personal: the script, your settings, and your own hooks and
+skills. Everything else is installed from the repository that maintains it.
+
+### Where things are kept
+
+- **Your hooks and skills are a plugin.** One `claude plugin update` brings a fix made here
+  to every project on that PC, without copying files into each one.
+- **Generated Spec Kit files are committed in each project, not stored here.** `specify`
+  creates them to match its version and the project's extensions. A copy here would go out
+  of date. Committing them means a fresh clone works, and an upgrade shows up as a diff
+  you can review.
+- **Settings are merged, not linked.** Claude Code rewrites `~/.claude/settings.json`
+  itself, so a link would put machine-specific changes into this public repo. Values
+  already on the machine win, so running the script never undoes a choice you made there.
+- **The review plugins are installed per project and per PC.** They depend on servers that
+  not every PC can run, so the choice is not committed for other machines to inherit.
+
+### How the script behaves
+
+- **Versions are pinned for Spec Kit, its extensions and the third-party skills.** The
+  same command gives the same result later, and upgrading is a deliberate change to
+  `versions.env`. uv, Claude Code and the plugins are not pinned: they install at their
+  latest version.
+- **Older parts are reported, not upgraded,** unless you add `--upgrade`. An upgrade
+  rewrites files in the project, so you choose when.
+- **It stops if `.claude` or `.specify` has uncommitted changes, and never commits.** Its
+  own changes then stay separate from yours and easy to review.
+- **It checks what was really installed.** `specify extension add` reports success even
+  when the install was cancelled, so the script reads the installed version afterwards.
+- **It removes duplicate hooks.** Some projects had the Integrated TDD check registered
+  twice, so it ran twice for every edit.
+
+### What happens while Claude works
+
+| When | What runs | Can it stop Claude? |
+|---|---|---|
+| You send a prompt | Companion | No, it records that a step started |
+| Before a shell command | pkill guard | Yes, it refuses `pkill -f` |
+| Before an edit | Integrated TDD gate | Yes, when a task is marked complete without passing its checks, or the plan or evidence files it relies on would be damaged |
+| After an edit | Mermaid check | It sends syntax errors back to be fixed |
+| End of a turn | Companion | No, it records that a step finished |
+| End of a turn | SonarQube review | Claude waits for it, and is asked to fix serious issues |
+| End of a turn | Strata review | No, it runs in the background and sends hints |
+
+When a tool or server is missing, the Mermaid check and both reviews step aside. They are
+there to help, and a helper that fails for unrelated reasons soon gets switched off.
+
+The TDD gate does the opposite: if it cannot read the evidence, it refuses. Its purpose is
+that no task counts as complete without proof, so "could not check" must not pass.
 
 ## Where things belong
 
