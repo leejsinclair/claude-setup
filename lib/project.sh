@@ -37,8 +37,20 @@ ensure_part() {
     { warn "$kind $id $want was not installed"; return 1; }
 }
 
+# hand_edited: Spec Kit files that changed since they were generated, leaving out
+# the skills that a preset rewrites.
+hand_edited() {
+  local preset
+  preset=$(jq -r '.presets[].registered_skills.claude[]? | ".claude/skills/\(.)/SKILL.md"' \
+    .specify/presets/.registry 2>/dev/null || true)
+  cat .specify/integrations/*.manifest.json 2>/dev/null |
+    jq -r '.files | to_entries[] | "\(.value)  \(.key)"' |
+    { sha256sum -c 2>/dev/null || true; } | sed -n 's/: FAILED$//p' |
+    { grep -vxF -e "$preset" || true; }
+}
+
 ensure_speckit() {
-  local version cli
+  local version cli edited force=()
   if [[ ! -d .specify ]]; then
     before_change
     run "set up Spec Kit" specify init --here --force --non-interactive --integration claude --script sh
@@ -52,7 +64,13 @@ ensure_speckit() {
     warn "Spec Kit files are from ${version:-an unknown version}, older than specify $cli; use --upgrade"; return
   fi
   before_change
-  run "upgrade Spec Kit files to $cli" specify integration upgrade claude
+  # specify refuses to replace changed files, and a preset changes some by design.
+  # Force it then, but never over an edit of your own.
+  edited=$(hand_edited)
+  if [[ -z $edited ]]; then force=(--force); else
+    warn "edited since Spec Kit generated them: ${edited//$'\n'/ }"
+  fi
+  run "upgrade Spec Kit files to $cli" specify integration upgrade claude "${force[@]}"
 }
 
 # install_review_plugin NAME MARKETPLACE SOURCE: for this user, in this project only.

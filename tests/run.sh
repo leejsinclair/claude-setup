@@ -117,6 +117,32 @@ before=$(snapshot "$T/p2")
 check "project: second run succeeds" "$ROOT/setup.sh" project "$T/p2" --no-reviews
 check "project: second run changes nothing" [ "$before" = "$(snapshot "$T/p2")" ]
 
+# An upgrade is forced over what a preset rewrote, but not over an edit by hand.
+stub specify 'case "$*" in
+  --version) echo "specify 1.5.1" ;;
+  "integration upgrade"*) echo "$*" >upgrade-args ;;
+  *"list --json"*) cat ".specify/$1.json" 2>/dev/null || echo "[]" ;;
+esac'
+mkdir -p "$T/p4/.specify/integrations" "$T/p4/.specify/presets" "$T/p4/.claude/skills/speckit-plan"
+(
+  cd "$T/p4" || exit 1
+  echo '{"speckit_version":"1.5.0"}' >.specify/init-options.json
+  echo a >.claude/skills/speckit-plan/SKILL.md; echo b >template.md
+  sha256sum .claude/skills/speckit-plan/SKILL.md template.md |
+    jq -Rn '{files: ([inputs | split("  ") | {(.[1]): .[0]}] | add)}' >.specify/integrations/claude.manifest.json
+  echo '{"presets":{"p":{"registered_skills":{"claude":["speckit-plan"]}}}}' >.specify/presets/.registry
+  echo changed >.claude/skills/speckit-plan/SKILL.md
+)
+for part in extension:companion:0.45.0 extension:integrated-tdd:0.3.0 preset:integrated-tdd:0.3.0; do
+  IFS=: read -r kind id v <<<"$part"; f="$T/p4/.specify/$kind.json"; [[ -f $f ]] || echo '[]' >"$f"
+  jq --arg i "$id" --arg v "$v" '. + [{id:$i,version:$v}]' "$f" >"$f.n" && mv "$f.n" "$f"
+done
+check "upgrade: succeeds over preset changes" "$ROOT/setup.sh" project "$T/p4" --no-reviews --upgrade
+check "upgrade: and is forced" grep -q -- --force "$T/p4/upgrade-args"
+echo mine >"$T/p4/template.md"
+check "upgrade: an edit by hand is named" bash -c '"$1" project "$2" --no-reviews --upgrade --force 2>&1 | grep -q "generated them: template.md"' _ "$ROOT/setup.sh" "$T/p4"
+check "upgrade: and is not forced over" bash -c '! grep -q -- --force "$1"' _ "$T/p4/upgrade-args"
+
 git -C "$T/p3" init -q
 mkdir "$T/p3/.claude"; echo '{}' >"$T/p3/.claude/settings.json"
 check "project: stops on uncommitted .claude changes" exits 1 "$ROOT/setup.sh" project "$T/p3" --no-reviews

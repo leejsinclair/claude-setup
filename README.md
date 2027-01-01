@@ -139,6 +139,9 @@ skills. Everything else is installed from the repository that maintains it.
   pinned: they install at their latest version.
 - **Older parts are reported, not upgraded,** unless you add `--upgrade`. An upgrade
   rewrites files in the project, so you choose when.
+- **A Spec Kit upgrade is forced only over preset changes.** Integrated TDD rewrites some
+  skills, which `specify` would otherwise refuse to replace. If you edited a generated file
+  yourself, the script names it and does not force the upgrade.
 - **It stops if `.claude` or `.specify` has uncommitted changes, and never commits.** Its
   own changes then stay separate from yours and easy to review.
 - **It checks what was really installed.** `specify extension add` reports success even
