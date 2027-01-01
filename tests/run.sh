@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+# Fast tests. They use a temporary HOME and stand-ins for claude, specify and npx,
+# so they need no network and do not touch your setup.
+# shellcheck disable=SC2016  # stand-in scripts and Markdown fences are meant literally
+set -uo pipefail
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+T=$(mktemp -d)
+trap 'rm -rf "$T"' EXIT
+export HOME="$T/home" NO_COLOR=1
+unset CLAUDE_CONFIG_DIR
+mkdir -p "$HOME" "$T/bin"
+export PATH="$T/bin:$PATH"
+git config --global user.email test@example.com
+git config --global user.name Test
+fails=0
+check() { # check NAME COMMAND...
+  local name=$1; shift
+  if "$@" >"$T/log" 2>&1; then echo "ok    $name"; else echo "FAIL  $name"; sed 's/^/      /' "$T/log"; fails=$((fails + 1)); fi
+}
+exits() { local want=$1 got=0; shift; "$@" || got=$?; [[ $got == "$want" ]] || { echo "exit $got, wanted $want"; return 1; }; }
+hook() { printf '%s' "$2" | "$ROOT/plugin/hooks/$1"; }
+cmd() { jq -n --arg c "$1" '{tool_input: {command: $c}}'; }
+edit() { jq -n --arg f "$1" '{tool_input: {file_path: $f}}'; }
+
+# shellcheck source=/dev/null
+source "$ROOT/lib/common.sh"
+
+# --- settings merge
+echo '{"model":"a","theme":"t","nested":{"x":1,"y":1}}' >"$T/defaults"
+echo '{"model":"mine","nested":{"y":2},"hooks":{"Stop":[]}}' >"$T/existing"
+check "merge: existing values win, missing ones are added" \
+  jq -e '. == {model:"mine",theme:"t",nested:{x:1,y:2},hooks:{Stop:[]}}' <(merge_settings "$T/defaults" "$T/existing")
+echo '{"a":1}' >"$T/keep"
+write_json "$T/keep" <<<'not json' 2>/dev/null
+check "write_json: bad input leaves the file alone" jq -e '.a == 1' "$T/keep"
+
+# --- duplicate hooks
+cat >"$T/dup" <<'J'
+{"other": 1, "hooks": {
+  "PreToolUse": [
+    {"matcher": "Edit", "hooks": [{"type": "command", "command": "gate", "timeout": 35}]},
+    {"matcher": "Edit", "hooks": [{"type": "command", "command": "gate", "timeout": 35, "__speckit_event__": true}]},
+    {"matcher": "Bash", "hooks": [{"type": "command", "command": "gate", "timeout": 35}]}],
+  "Stop": [{"hooks": [{"type": "command", "command": "a"}, {"type": "command", "command": "b"}]}]}}
+J
+check "dedupe: keeps the marked copy, other matchers and other settings" jq -e '
+  .other == 1 and (.hooks.PreToolUse | length == 2) and .hooks.PreToolUse[0].hooks[0].__speckit_event__
+  and .hooks.PreToolUse[1].matcher == "Bash" and (.hooks.Stop[0].hooks | length == 2)' <(dedupe_hooks "$T/dup")
+check "dedupe: a file without hooks is unchanged" jq -e '. == {a:1}' <(dedupe_hooks "$T/keep")
+
+# --- pkill guard
+for c in 'pkill -f node' 'pkill --full node' 'ls; pkill -9f node' 'pkill -u me -f x'; do
+  check "pkill guard blocks: $c" exits 2 hook block-pkill.sh "$(cmd "$c")"
+done
+for c in 'pkill node' 'kill 123' 'pkill node; rm -f x' 'ls -f'; do
+  check "pkill guard allows: $c" exits 0 hook block-pkill.sh "$(cmd "$c")"
+done
+
+# --- Mermaid check
+printf '```mermaid\ngraph TD\n```\n' >"$T/d.md"
+echo '# none' >"$T/n.md"
+stub() { printf '#!/usr/bin/env bash\n%s\n' "$2" >"$T/bin/$1"; chmod +x "$T/bin/$1"; }
+stub npx 'echo "Error: Parse error on line 4:"; exit 1'
+check "Mermaid: a syntax error blocks" exits 2 hook check-mermaid.sh "$(edit "$T/d.md")"
+check "Mermaid: a file without diagrams is skipped" exits 0 hook check-mermaid.sh "$(edit "$T/n.md")"
+stub npx 'echo "Error: Tried to find the browser"; exit 1'
+check "Mermaid: a missing browser does not block" exits 0 hook check-mermaid.sh "$(edit "$T/d.md")"
+check "Mermaid: a missing browser is reported" jq -e '.systemMessage | test("browser")' <(hook check-mermaid.sh "$(edit "$T/d.md")")
+
+# --- project setup, with stand-ins
+stub code 'exit 0'
+stub claude 'case "$*" in *"list --json"*) echo "[]" ;; esac'
+# This specify "cancels" every install, and like the real one still exits 0.
+stub specify 'case "$*" in
+  --version) echo "specify 1.5.1" ;;
+  init*) mkdir -p .specify; echo "{\"speckit_version\":\"1.5.1\"}" >.specify/init-options.json ;;
+  *"list --json"*) echo "[]" ;;
+esac'
+mkdir "$T/p1" "$T/p2" "$T/p3"
+check "project: a cancelled extension install is a failure" exits 1 "$ROOT/setup.sh" project "$T/p1"
+check "project: and it is named" bash -c '"$1" project "$2" --force 2>&1 | grep -q "extension companion .* was not installed"' _ "$ROOT/setup.sh" "$T/p1"
+
+# This one works.
+stub specify 'case "$*" in
+  --version) echo "specify 1.5.1" ;;
+  init*) mkdir -p .specify .claude; echo "{\"speckit_version\":\"1.5.1\"}" >.specify/init-options.json ;;
+  *"list --json"*) cat ".specify/$1.json" 2>/dev/null || echo "[]" ;;
+  *" add "*) read -r a; [[ $1 == preset || $a == y ]] || exit 0
+    v=$(grep -oE "[0-9]+\.[0-9]+\.[0-9]+" <<<"$5" | tail -n1); f=.specify/$1.json; [[ -f $f ]] || echo "[]" >$f
+    jq --arg i "$3" --arg v "$v" ". + [{id:\$i,version:\$v}]" $f >$f.n && mv $f.n $f ;;
+esac'
+snapshot() { (cd "$1" && find . -type f -not -path './.git/index' -print0 | sort -z | xargs -0 sha256sum; find . | sort); }
+before=$(snapshot "$T/p2"; snapshot "$HOME")
+check "all --dry-run succeeds" "$ROOT/setup.sh" "$T/p2" --dry-run
+check "all --dry-run writes nothing" [ "$before" = "$(snapshot "$T/p2"; snapshot "$HOME")" ]
+
+check "project: succeeds" "$ROOT/setup.sh" project "$T/p2" --no-reviews
+check "project: both extension and preset installed" jq -es 'map(length) == [2,1]' "$T/p2/.specify/extension.json" "$T/p2/.specify/preset.json"
+check "project: local settings are ignored by git" git -C "$T/p2" check-ignore -q .claude/settings.local.json
+before=$(snapshot "$T/p2")
+check "project: second run succeeds" "$ROOT/setup.sh" project "$T/p2" --no-reviews
+check "project: second run changes nothing" [ "$before" = "$(snapshot "$T/p2")" ]
+
+git -C "$T/p3" init -q
+mkdir "$T/p3/.claude"; echo '{}' >"$T/p3/.claude/settings.json"
+check "project: stops on uncommitted .claude changes" exits 1 "$ROOT/setup.sh" project "$T/p3" --no-reviews
+check "project: and changed nothing" [ ! -e "$T/p3/.specify" ]
+check "project: refuses the home folder" exits 1 "$ROOT/setup.sh" project "$HOME"
+check "arguments: an unknown option is refused" exits 2 "$ROOT/setup.sh" --nope
+
+# --- repository
+check "user settings hold no machine-specific parts" jq -e 'has("autoMode") or has("env") or has("extraKnownMarketplaces") | not' "$ROOT/user/settings.json"
+check "user settings hold no local paths" bash -c '! grep -q /home/ "$1"' _ "$ROOT/user/settings.json"
+
+echo
+if ((fails)); then echo "$fails test(s) failed"; exit 1; fi
+echo "all tests passed"

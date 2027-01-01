@@ -1,0 +1,73 @@
+# shellcheck shell=bash
+# Read-only report. Exits 1 when something needs attention.
+
+doctor() {
+  local problems=0 tool version clean kind id want
+  problem() { printf '  problem  %s\n' "$*"; problems=$((problems + 1)); }
+  note() { printf '  note     %s\n' "$*"; }
+
+  # check_part KIND ID VERSION REQUIRED
+  check_part() {
+    version=$(installed_version "$1" "$2")
+    if [[ -z $version ]]; then
+      [[ -z $4 ]] || problem "$1 $2 is not installed"
+    elif version_lt "$version" "$3"; then problem "$1 $2 $version is older than $3"
+    else ok "$1 $2 $version"; fi
+  }
+
+  step "Tools"
+  for tool in git curl jq python3 unzip uv claude specify; do
+    if have "$tool"; then ok "$tool"; else problem "$tool is missing"; fi
+  done
+  have jq || return 1
+  have npx || note "Node.js is missing: the Mermaid check is off"
+  if have specify; then
+    version=$(specify_version)
+    if version_lt "$version" "$SPECKIT_VERSION"; then problem "specify $version is older than $SPECKIT_VERSION"; fi
+  fi
+
+  step "Logins"
+  if have claude && claude auth status >/dev/null 2>&1 </dev/null; then ok "claude"; else note "not logged in: run claude"; fi
+  if have gh && gh auth status >/dev/null 2>&1 </dev/null; then ok "gh"; else note "not logged in, or gh is missing: gh auth login"; fi
+  if have sonar; then ok "sonar CLI found"; else note "no sonar CLI: SonarQube reviews will be skipped"; fi
+
+  step "Plugins"
+  if have claude; then
+    clean=$(claude plugin list --json 2>/dev/null </dev/null || echo '[]')
+    for id in frontend-design@claude-plugins-official micro-kanban@speckit-mod-micro-kanban lee-toolkit@claude-setup; do
+      if jq -e --arg id "$id" 'any(.[]; .id == $id and .enabled)' >/dev/null <<<"$clean"; then ok "$id"; else
+        problem "plugin $id is not installed or is off"; fi
+    done
+    while IFS= read -r id; do problem "plugin $id does not load"; done < <(
+      jq -r '[.[] | select((.errors // []) | length > 0) | .id] | unique[]' <<<"$clean")
+  fi
+
+  cd "$1" || exit 1
+  step "Project $PWD"
+  if [[ ! -d .specify ]]; then
+    note "Spec Kit is not set up here"
+  elif have specify; then
+    version=$(jq -r '.speckit_version // empty' .specify/init-options.json 2>/dev/null || true)
+    if [[ -z $version ]] || version_lt "$version" "$SPECKIT_VERSION"; then
+      problem "Spec Kit files are from ${version:-an unknown version}, older than $SPECKIT_VERSION"
+    else ok "Spec Kit $version"; fi
+    while read -r kind id want tool; do check_part "$kind" "$id" "$want" "$tool"; done <<P
+extension companion $COMPANION_VERSION yes
+extension integrated-tdd $TDD_VERSION yes
+preset integrated-tdd $TDD_VERSION yes
+extension grill-specify $GRILL_VERSION
+P
+  fi
+  if [[ -f .claude/settings.json ]]; then
+    clean=$(dedupe_hooks .claude/settings.json) || { problem ".claude/settings.json is not valid JSON"; clean=""; }
+    if [[ -n $clean ]]; then
+      if [[ $(count_hooks <<<"$clean") == "$(count_hooks .claude/settings.json)" ]]; then ok "no duplicate hooks"
+      else problem "duplicate hooks in .claude/settings.json"; fi
+    fi
+  fi
+
+  printf '\n%s problem(s).' "$problems"
+  ((problems)) || { echo; return 0; }
+  printf ' To fix: %s/setup.sh %s --upgrade\n' "$ROOT" "$PWD"
+  return 1
+}

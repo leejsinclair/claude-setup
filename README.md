@@ -1,0 +1,88 @@
+# claude-setup
+
+One script that sets up Claude Code on a Linux or WSL machine, and
+[Spec Kit](https://github.com/github/spec-kit) in a project.
+
+## Use
+
+On a new machine, from inside the project folder:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/leejsinclair/claude-setup/main/setup.sh | bash -s -- .
+```
+
+From a checkout:
+
+```sh
+./setup.sh [DIR]            # this machine, then the project
+./setup.sh machine          # this machine only
+./setup.sh project [DIR]    # the project only
+./setup.sh doctor [DIR]     # report problems, change nothing
+```
+
+| Option | Effect |
+|---|---|
+| `--with grill` | Also install [grill-specify](https://github.com/leejsinclair/speckit-grill-specify) |
+| `--no-reviews` | Leave out the SonarQube and Strata review plugins |
+| `--upgrade` | Move older parts to the versions in `versions.env` |
+| `--force` | Continue although `.claude` or `.specify` has uncommitted changes |
+| `--dry-run` | Show what would change |
+| `--yes` | Install system packages without asking |
+
+It is safe to run again: what is already in place is left alone. It never commits.
+
+Afterwards, log in once per machine: run `claude`, `gh auth login`, and `sonar auth login`
+if you use SonarQube.
+
+## What you get
+
+**Machine**
+
+- uv, Claude Code and the `specify` CLI
+- defaults from `user/settings.json`; values already on the machine win, and the old file
+  is backed up
+- plugins: `lee-toolkit` (this repo), [micro-kanban](https://github.com/leejsinclair/speckit-mod-micro-kanban), `frontend-design`
+- skills: [research](https://github.com/Weizhena/deep-research-skills) and [find-skills](https://github.com/vercel-labs/skills)
+- VS Code extensions: Claude Code and SpecKit Companion
+
+**Project**
+
+- Spec Kit for Claude Code
+- [SpecKit Companion](https://github.com/alfredoperez/speckit-companion)
+- [Integrated TDD](https://github.com/leejsinclair/speckit-tdd-integrated), as extension and preset
+- [sonar-review](https://github.com/leejsinclair/sonarhook) and
+  [strata-review](https://github.com/leejsinclair/strata-setup), for you only. They skip
+  the review when their server is not running. Setting up those servers is described in
+  their own repositories.
+
+**The `lee-toolkit` plugin**
+
+To install only the plugin: `/plugin install lee-toolkit --marketplace leejsinclair/claude-setup`
+
+| Part | What it does |
+|---|---|
+| `block-pkill.sh` | Refuses `pkill -f`, which can stop unrelated programs |
+| `check-mermaid.sh` | Reports syntax errors in the Mermaid diagrams of edited Markdown files. Needs Node.js |
+| `/lee-toolkit:pr-create` | Commits, pushes and opens a pull request |
+
+## Where things belong
+
+| What | Where |
+|---|---|
+| A hook or skill for every project | `plugin/` here. Raise the version in `plugin.json`, push, then run `claude plugin marketplace update claude-setup` and `claude plugin update lee-toolkit@claude-setup` |
+| A hook or skill for one project | That project's `.claude/`, committed there |
+| The generated `speckit-*` skills | Committed in each project; never edit or copy them here |
+| A new version of an extension | `versions.env`, then `./setup.sh project DIR --upgrade` |
+| Your own settings | `user/settings.json` |
+| Secrets | Never here. Use each project's `.env` |
+
+## Test
+
+```sh
+tests/run.sh             # seconds, no network
+tests/clean-machine.sh   # full run in an Ubuntu container
+```
+
+## Licence
+
+MIT.
