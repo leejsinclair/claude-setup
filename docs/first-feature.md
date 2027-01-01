@@ -31,7 +31,8 @@ Enter:
 ```
 
 Claude writes `spec.md` in a new folder under `specs/` and lists the choices it made for you, such
-as whether `hello, world!` is two words. Open the file and read it.
+as whether `hello, world!` is two words. Open the file and read it, above all the acceptance
+scenarios. The tests will come from them.
 
 ## 3. Plan it
 
@@ -41,6 +42,9 @@ as whether `hello, world!` is two words. Open the file and read it.
 
 You get `plan.md` and some supporting documents beside the specification. Look for the
 **Verification Plan** section: it says how each requirement will be tested.
+
+Then open `tests/behaviour-checklist.md` in the same folder. It restates each acceptance scenario as
+Given, When and Then. Check it against what you asked for before you go on: no code exists yet.
 
 ## 4. Break it into tasks
 
@@ -60,7 +64,8 @@ produced 24 tasks; your number will differ.
 Claude writes a test, watches it fail, writes the code and marks the task done. It finishes with a
 report. Some tests may pass the first time, and the report lists them as exceptions.
 
-You now have `wordcount.py` and a test file such as `test_wordcount.py`.
+You now have `wordcount.py` and a test file such as `test_wordcount.py`. The feature folder also has
+`tests/tdd-evidence.md`, which records the test runs. Read the summary at its top.
 
 ## 6. Try it
 
