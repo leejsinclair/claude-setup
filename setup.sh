@@ -1,5 +1,21 @@
 #!/usr/bin/env bash
-# Set up Claude Code on this machine, and Spec Kit in a project. See README.md.
+#
+# Set up Claude Code on this machine, and Spec Kit in a project.
+#
+# This file only reads the arguments and starts the right command. The work is in:
+#   versions.env     pinned versions of Spec Kit, its extensions and the skills
+#                    (uv, Claude Code and the plugins install at their latest version)
+#   lib/common.sh    helpers: output, dry run, JSON merging, version checks
+#   lib/machine.sh   setup_machine: tools, user settings, plugins, skills, VS Code
+#   lib/project.sh   setup_project: Spec Kit, extensions, review plugins, .gitignore
+#   lib/doctor.sh    doctor: the read-only report
+#
+# It can run from a checkout or be piped from curl (see bootstrap). Running it again
+# is safe: each step first checks whether its result is already there.
+#
+# Exit codes: 0 success, 1 a step failed or doctor found problems, 2 wrong arguments.
+
+# Stop on a failed command, an unset variable, or a failure inside a pipeline.
 set -euo pipefail
 
 usage() {
@@ -25,15 +41,21 @@ Options:
 U
 }
 
-# When piped from curl there is no checkout, so download one and run that.
+# bootstrap ARGS...: used when the script is piped from curl. Only this file exists
+# then, so download the whole repository and run its setup.sh with the same arguments.
+# It uses curl and tar because a new machine may not have git yet.
 bootstrap() {
   local dest="${XDG_DATA_HOME:-$HOME/.local/share}/claude-setup" tmp
   local url="https://github.com/leejsinclair/claude-setup/archive/refs/heads/main.tar.gz"
+  # $dest is replaced below. The .downloaded marker shows that an earlier run made it,
+  # so a folder or checkout of your own is never deleted.
   if [[ -e $dest && ! -f $dest/.downloaded ]]; then
     echo "error: $dest exists and was not created by this script" >&2
     exit 1
   fi
   mkdir -p "$(dirname "$dest")"
+  # Download next to $dest and swap it in only when complete, so that a broken
+  # download leaves the previous copy in place.
   tmp=$(mktemp -d "$dest.XXXXXX")
   if ! curl -fsSL "$url" | tar -xz --strip-components=1 -C "$tmp"; then
     rm -rf "$tmp"
@@ -43,18 +65,27 @@ bootstrap() {
   touch "$tmp/.downloaded"
   rm -rf "$dest"
   mv "$tmp" "$dest"
+  # stdin is still the pipe from curl. Close it so that no command reads from it;
+  # questions to the user go through /dev/tty instead (see confirm in lib/common.sh).
   exec bash "$dest/setup.sh" "$@" </dev/null
 }
 
+# Everything runs inside main, called on the last lines. Bash has then read the whole
+# file before it starts, so a download that is cut off halfway runs nothing.
 main() {
   local src=${BASH_SOURCE[0]:-} command=all dir="" arg
+  # No file path, or no versions.env beside it, means this is not a full checkout.
   if [[ -z $src || ! -f $src || ! -f $(dirname "$(readlink -f "$src")")/versions.env ]]; then
     bootstrap "$@"
   fi
+  # The folder of this checkout. readlink lets setup.sh be started through a symlink.
   ROOT=$(cd "$(dirname "$(readlink -f "$src")")" && pwd)
+  # Options are empty when off and 1 when on. The lib files read them as globals.
   DRY_RUN='' ASSUME_YES='' UPGRADE='' FORCE='' WITH_GRILL='' REVIEWS=1
 
+  # An optional command comes first. Without one, "all" does the machine and the project.
   case ${1:-} in machine | project | doctor) command=$1; shift ;; esac
+  # The rest is options, in any order, and at most one folder.
   while (($#)); do
     arg=$1; shift
     case $arg in
@@ -72,10 +103,13 @@ main() {
          dir=$arg ;;
     esac
   done
+  # "machine" does not use a folder, so only the other commands need it to exist.
   dir=${dir:-.}
   [[ $command == machine || -d $dir ]] || { echo "error: no such folder: $dir" >&2; exit 2; }
 
   export DRY_RUN ASSUME_YES UPGRADE FORCE WITH_GRILL REVIEWS ROOT
+  # NO_COLOR keeps escape codes out of output that the lib files parse. uv, claude and
+  # specify are installed in ~/.local/bin, which a new machine may not have on PATH.
   export NO_COLOR=1 PATH="$HOME/.local/bin:$PATH"
   # shellcheck source=versions.env
   source "$ROOT/versions.env"
@@ -85,6 +119,7 @@ main() {
     source "$ROOT/lib/$lib.sh"
   done
 
+  # The machine comes first because the project setup needs the tools it installs.
   case $command in
     machine) setup_machine ;;
     project) setup_project "$dir" ;;
@@ -94,4 +129,5 @@ main() {
 }
 
 main "$@"
+# Without this, bash would go on reading the file, which an update may have replaced.
 exit
