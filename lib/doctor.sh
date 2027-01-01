@@ -2,7 +2,7 @@
 # Read-only report. Exits 1 when something needs attention.
 
 doctor() {
-  local problems=0 tool version cli clean kind id want rule
+  local problems=0 tool version cli clean rule
   problem() { printf '  problem  %s\n' "$*"; problems=$((problems + 1)); }
   note() { printf '  note     %s\n' "$*"; }
 
@@ -76,12 +76,10 @@ doctor() {
     else ok "Spec Kit $version"; fi
     resolve_version COMPANION_VERSION "$COMPANION_REPO" speckit-ext-v
     resolve_version TDD_VERSION "$TDD_REPO" v
-    while read -r kind id want tool; do check_part "$kind" "$id" "$want" "$tool"; done <<P
-extension companion $COMPANION_VERSION yes
-extension integrated-tdd $TDD_VERSION yes
-preset integrated-tdd $TDD_VERSION yes
-extension grill-specify $GRILL_VERSION
-P
+    check_part extension companion "$COMPANION_VERSION" yes
+    check_part extension integrated-tdd "$TDD_VERSION" yes
+    check_part preset integrated-tdd "$TDD_VERSION" yes
+    check_part extension grill-specify "$GRILL_VERSION" ""
   fi
   for rule in "$ROOT"/user/rules/*.md; do
     rule=${rule##*/}
