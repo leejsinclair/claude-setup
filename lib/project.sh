@@ -104,7 +104,10 @@ remove_duplicate_hooks() {
 
 update_gitignore() {
   local line added=()
-  for line in .claude/settings.local.json .env .specify/extensions/.cache/ .specify/extensions/.backup/ docs/.strata-review/; do
+  local ignore=()
+  # Installed packages, unless the project already ignores them in some other way.
+  if is_node && ! git check-ignore -q node_modules/x 2>/dev/null; then ignore+=(node_modules/); fi
+  for line in "${ignore[@]}" .claude/settings.local.json .env .specify/extensions/.cache/ .specify/extensions/.backup/ docs/.strata-review/; do
     grep -qxF "$line" .gitignore 2>/dev/null || added+=("$line")
   done
   ((${#added[@]})) || { ok ".gitignore"; return; }
@@ -151,6 +154,7 @@ setup_project() {
       run "create sonar-project.properties" write_sonar_properties
     fi
   fi
+  setup_quality || failed=1
   # Last, because the steps above can write hooks.
   remove_duplicate_hooks
   update_gitignore

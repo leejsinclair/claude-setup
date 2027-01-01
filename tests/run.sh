@@ -150,6 +150,42 @@ check "project: and changed nothing" [ ! -e "$T/p3/.specify" ]
 check "project: refuses the home folder" exits 1 "$ROOT/setup.sh" project "$HOME"
 check "arguments: an unknown option is refused" exits 2 "$ROOT/setup.sh" --nope
 
+# --- code quality: the checker, then what project setup writes
+check "quality: every case in quality_cases.py" python3 "$ROOT/tests/quality_cases.py"
+# Spec Kit and its extensions look installed already.
+stub specify 'case "$*" in
+  --version) echo "specify 1.5.1" ;;
+  init*) mkdir -p .specify; echo "{\"speckit_version\":\"1.5.1\"}" >.specify/init-options.json ;;
+  *"list --json"*) echo "[{\"id\":\"companion\",\"version\":\"0.45.0\"},{\"id\":\"integrated-tdd\",\"version\":\"0.3.0\"}]" ;;
+esac'
+stub npm 'case "$1" in init) echo "{\"scripts\":{}}" >package.json ;; *) echo "$*" >>npm.log ;; esac'
+project() { "$ROOT/setup.sh" project "$1" --no-reviews "${@:2}"; }
+mkdir "$T/node" "$T/py" "$T/own"
+check "quality: node setup succeeds" project "$T/node" --with node
+check "quality: installs ESLint, its security plugin and TypeScript" \
+  grep -q 'install -D eslint@.*eslint-plugin-security.*typescript-eslint.*typescript@' "$T/node/npm.log"
+check "quality: writes the configs and a lint script" bash -c \
+  'cd "$1" && grep -q security eslint.config.mjs && jq -e .scripts.lint package.json && [[ -f tsconfig.json && ! -e ruff.toml ]]' _ "$T/node"
+check "quality: ignores node_modules" git -C "$T/node" check-ignore -q node_modules/x
+check "quality: adds the rules and an executable git hook" bash -c \
+  '[[ -f $1/.claude/rules/coding-standards.md && -f $1/.claude/rules/documentation.md && -x $1/.git/hooks/pre-commit ]]' _ "$T/node"
+echo mine >"$T/node/.claude/rules/documentation.md"
+before=$(snapshot "$T/node")
+check "quality: second run succeeds" project "$T/node"
+check "quality: second run changes nothing" [ "$before" = "$(snapshot "$T/node")" ]
+check "quality: and keeps an edited rule" grep -qx mine "$T/node/.claude/rules/documentation.md"
+echo 'x = 1' >"$T/py/a.py"
+check "quality: python setup succeeds" project "$T/py"
+check "quality: writes a Ruff config with the security rules" grep -q '"S"' "$T/py/ruff.toml"
+git -C "$T/own" init -q
+echo '{}' >"$T/own/package.json"
+echo 'export default []' >"$T/own/eslint.config.js"
+printf '[tool.ruff]\n' >"$T/own/pyproject.toml"
+echo 'mine' >"$T/own/.git/hooks/pre-commit"
+check "quality: setup with existing configs succeeds" project "$T/own"
+check "quality: and leaves them and the git hook alone" bash -c \
+  'cd "$1" && [[ ! -e npm.log && ! -e ruff.toml && ! -e eslint.config.mjs && $(<.git/hooks/pre-commit) == mine ]]' _ "$T/own"
+
 # --- repository
 check "user settings hold no machine-specific parts" jq -e 'has("autoMode") or has("env") or has("extraKnownMarketplaces") | not' "$ROOT/user/settings.json"
 check "user settings hold no local paths" bash -c '! grep -q /home/ "$1"' _ "$ROOT/user/settings.json"

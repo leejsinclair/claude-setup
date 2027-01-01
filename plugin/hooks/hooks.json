@@ -12,7 +12,15 @@
       {
         "matcher": "Edit|Write|MultiEdit",
         "hooks": [
-          { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/check-mermaid.sh\"", "timeout": 120 }
+          { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/check-mermaid.sh\"", "timeout": 120 },
+          { "type": "command", "command": "command -v python3 >/dev/null || { echo '{\"systemMessage\": \"Code quality check skipped: python3 not found\"}'; exit 0; }; exec python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/quality.py\" edit", "timeout": 120 }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "command -v python3 >/dev/null || { echo '{\"systemMessage\": \"Code quality check skipped: python3 not found\"}'; exit 0; }; exec python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/quality.py\" stop", "timeout": 120 }
         ]
       }
     ]

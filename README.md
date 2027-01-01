@@ -38,6 +38,7 @@ first, or both together. [What you get](#what-you-get) lists what each one insta
 | Option | Effect |
 |---|---|
 | `--with grill` | Also install [grill-specify](https://github.com/leejsinclair/speckit-grill-specify) |
+| `--with node`, `--with python` | Set up linting although the folder has no `package.json` or Python files yet |
 | `--no-reviews` | Leave out the SonarQube and Strata review plugins |
 | `--upgrade` | Update older parts: Spec Kit and Companion to their latest release, the rest to `versions.env` |
 | `--force` | Continue although `.claude` or `.specify` has uncommitted changes |
@@ -56,6 +57,12 @@ if you use SonarQube.
 - git, curl, jq, python3 and unzip if missing, with `apt` (Debian, Ubuntu) or `pacman`
   (Arch). On other distributions, the script lists what to install.
 - uv, Claude Code and the `specify` CLI, each at its latest release
+- [lizard](https://github.com/terryyin/lizard), [Ruff](https://docs.astral.sh/ruff/) and,
+  if npm is there, [jscpd](https://jscpd.dev/)
+- [coding standards](user/rules/coding-standards.md) on cohesion and coupling, as a user
+  rule for every project
+- [documentation rule](user/rules/documentation.md): [Diátaxis](https://diataxis.fr/) for
+  Markdown that explains a repository or a feature, not for Spec Kit files
 - defaults from `user/settings.json`; values already on the machine win, and the old file
   is backed up
 - plugins: `lee-toolkit` (this repo), [micro-kanban](https://github.com/leejsinclair/speckit-mod-micro-kanban), `frontend-design`
@@ -71,6 +78,9 @@ if you use SonarQube.
   [strata-review](https://github.com/leejsinclair/strata-setup), for you only. They skip
   the review when their server is not running. Setting up those servers is described in
   their own repositories.
+
+- linting for Node and Python, the coding standards and documentation rule in
+  `.claude/rules/`, and a git pre-commit hook. See [Code quality](#code-quality)
 
 ### On a less powerful PC
 
@@ -94,6 +104,7 @@ To install only the plugin: `/plugin install lee-toolkit --marketplace leejsincl
 |---|---|
 | `guard.py` | Asks you before destructive shell commands. See [Guard rails](#guard-rails) |
 | `check-mermaid.sh` | Reports syntax errors in the Mermaid diagrams of edited Markdown files. Needs Node.js |
+| `quality.py` | Reports new lint, complexity and duplication problems. See [Code quality](#code-quality) |
 | `/lee-toolkit:pr-create` | Commits, pushes and opens a pull request |
 
 ## How it works, and why
@@ -167,11 +178,13 @@ sequenceDiagram
     else File edit
       Claude->>Checks: TDD gate, before the edit
       Checks-->>Claude: Allowed, or refused
-      Claude->>Checks: Mermaid check, after the edit
-      Checks-->>Claude: Syntax errors, if any
+      Claude->>Checks: Mermaid, lint and complexity checks, after the edit
+      Checks-->>Claude: Errors to fix, if any
     end
   end
 
+  Claude->>Checks: Duplication check (Claude waits)
+  Checks-->>Claude: New copies to remove, if any
   Note over Claude,Checks: Companion records the finish
   Claude->>Checks: SonarQube review (Claude waits)
   Checks-->>Claude: Serious issues to fix, if any
@@ -180,7 +193,7 @@ sequenceDiagram
   Checks--)Claude: Strata hints later, if any
 ```
 
-The three end-of-turn steps start together; the diagram lists them one by one.
+The end-of-turn steps start together; the diagram lists them one by one.
 
 | When | What runs | Can it stop Claude? |
 |---|---|---|
@@ -188,11 +201,14 @@ The three end-of-turn steps start together; the diagram lists them one by one.
 | Before a shell command | Command guard | Yes, it asks you before a destructive command and refuses a few |
 | Before an edit | Integrated TDD gate | Yes, when a task is marked complete without passing its checks, or the plan or evidence files it relies on would be damaged |
 | After an edit | Mermaid check | It sends syntax errors back to be fixed |
+| After an edit | ESLint or Ruff, and lizard | It sends new problems back to be fixed |
+| End of a turn | jscpd | It sends newly copied code back, once |
 | End of a turn | Companion | No, it records that a step finished |
 | End of a turn | SonarQube review | Claude waits for it, and is asked to fix serious issues |
 | End of a turn | Strata review | No, it runs in the background and sends hints |
 
-When a tool or server is missing, the command guard, the Mermaid check and both reviews step aside. They are
+When a tool or server is missing, the command guard, the Mermaid and code quality checks and both
+reviews step aside. They are
 there to help, and a helper that fails for unrelated reasons soon gets switched off.
 
 The TDD gate does the opposite: if it cannot read the evidence, it refuses. Its purpose is
@@ -229,6 +245,34 @@ script does, or SQL sent by your application or an MCP tool. Two habits protect 
 
 To turn the guard off, start Claude with `COMMAND_GUARD_DISABLE=1`.
 
+## Code quality
+
+The repository you work in decides the rules. Only problems that are not already in the
+last commit are reported, so old code is not dragged into a small change. The generated
+files in `.specify/` and `.claude/` are not checked.
+
+| Check | Runs when | Configure it in |
+|---|---|---|
+| ESLint | The repository has ESLint installed and configured | Its ESLint config |
+| Ruff | The repository has a Ruff config | `ruff.toml` or `pyproject.toml` |
+| lizard: complexity over 15, functions over 100 lines | Always | `QUALITY_CCN`, `QUALITY_LENGTH`, `whitelizard.txt` |
+| jscpd: copied code | The repository has a commit | `.jscpd.json` |
+
+Claude runs them after each edit (jscpd at the end of a turn), and the git pre-commit hook
+runs them on what you staged. Skip the hook once with `git commit --no-verify`. Turn all
+checks off with `QUALITY_DISABLE=1`.
+
+`setup.sh project` fills gaps and never changes a config you have:
+
+- **Node** (a `package.json`, or `--with node`): without an ESLint or Biome config, it
+  installs ESLint, `typescript-eslint`, `eslint-plugin-security` and TypeScript 6, and
+  writes `eslint.config.mjs`, `tsconfig.json` and a `lint` script. TypeScript stays at 6
+  because `typescript-eslint` does not support 7 yet.
+- **Python** (`.py` files, `pyproject.toml` and the like, or `--with python`): without a
+  Ruff, Flake8 or Pylint config, it writes `ruff.toml` with the security rules.
+- **Git hook:** local to your clone, so run `project` again in a new clone. If the project
+  already manages its hooks, the script prints the line to add instead.
+
 ## Where things belong
 
 | What | Where |
@@ -238,6 +282,7 @@ To turn the guard off, start Claude with `COMMAND_GUARD_DISABLE=1`.
 | The generated `speckit-*` skills | Committed in each project; never edit or copy them here |
 | A new version of Integrated TDD or grill-specify | `versions.env`, then `./setup.sh project DIR --upgrade` |
 | Your own settings | `user/settings.json` |
+| Your coding standards and documentation rule | `user/rules/`, then `./setup.sh machine --upgrade` |
 | Secrets | Never here. Use each project's `.env` |
 
 ## Lint and test

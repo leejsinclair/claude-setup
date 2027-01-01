@@ -61,6 +61,54 @@ install_tools() {
   have npx || warn "Node.js not found: the Mermaid check stays off until you install it"
 }
 
+# ensure_uv_tool NAME VERSION
+ensure_uv_tool() {
+  local current
+  current=$("$1" --version 2>/dev/null </dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n1 || true)
+  if [[ -z $current ]]; then
+    run "install $1 $2" uv tool install "$1==$2"
+  elif [[ -n $UPGRADE ]] && version_lt "$current" "$2"; then
+    run "upgrade $1 $current to $2" uv tool install --force "$1==$2"
+  else
+    ok "$1 $current"
+  fi
+}
+
+# install_copy SOURCE DEST MODE: for files of ours that nobody edits.
+install_copy() {
+  if cmp -s "$1" "$2"; then ok "$2"; else run "install $2" install -D -m "$3" "$1" "$2"; fi
+}
+
+# The rules apply to every project. An edited copy is kept unless --upgrade.
+install_rule() {
+  local source=$1 name dest backup
+  name=${source##*/}
+  dest="$CLAUDE_DIR/rules/$name"
+  if [[ -f $dest ]] && ! cmp -s "$source" "$dest"; then
+    if [[ -z $UPGRADE ]]; then warn "$dest differs from this repository; use --upgrade to replace it"; return; fi
+    backup="$CLAUDE_DIR/backups/rules/$name.$(date +%Y%m%d-%H%M%S)"
+    run "back up $dest to $backup" install -D -m 644 "$dest" "$backup" || return 1
+  fi
+  install_copy "$source" "$dest" 644
+}
+
+install_rules() {
+  local source failed=0
+  for source in "$ROOT"/user/rules/*.md; do install_rule "$source" || failed=1; done
+  return "$failed"
+}
+
+install_quality_tools() {
+  ensure_uv_tool lizard "$LIZARD_VERSION" || return 1
+  ensure_uv_tool ruff "$RUFF_VERSION" || return 1
+  if have jscpd && [[ -z $UPGRADE ]]; then ok "jscpd"
+  elif have npm; then run "install jscpd $JSCPD_VERSION" npm install -g "jscpd@$JSCPD_VERSION" || return 1
+  else warn "npm not found: the duplication check stays off until you install Node.js and run this again"
+  fi
+  # The git pre-commit hook of each project calls this.
+  install_copy "$ROOT/plugin/hooks/quality.py" "$HOME/.local/bin/claude-quality" 755
+}
+
 apply_user_settings() {
   local file="$CLAUDE_DIR/settings.json" merged backup
   if [[ ! -f $file ]]; then
@@ -147,6 +195,9 @@ setup_machine() {
   install_tools
   step "User settings"
   apply_user_settings
+  install_rules || failed=1
+  step "Code quality tools"
+  install_quality_tools || failed=1
   step "Plugins"
   install_user_plugin frontend-design claude-plugins-official anthropics/claude-plugins-official || failed=1
   install_user_plugin micro-kanban speckit-mod-micro-kanban leejsinclair/speckit-mod-micro-kanban || failed=1

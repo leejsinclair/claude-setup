@@ -2,7 +2,7 @@
 # Read-only report. Exits 1 when something needs attention.
 
 doctor() {
-  local problems=0 tool version cli clean kind id want
+  local problems=0 tool version cli clean kind id want rule
   problem() { printf '  problem  %s\n' "$*"; problems=$((problems + 1)); }
   note() { printf '  note     %s\n' "$*"; }
 
@@ -32,6 +32,20 @@ doctor() {
     fi
   fi
 
+  step "Code quality"
+  for tool in lizard ruff claude-quality; do
+    if have "$tool"; then ok "$tool"; else problem "$tool is missing"; fi
+  done
+  if have jscpd; then ok "jscpd"; elif have npm; then problem "jscpd is missing"
+  else note "jscpd needs Node.js: the duplication check is off"; fi
+
+  step "Rules"
+  for rule in "$ROOT"/user/rules/*.md; do
+    rule=${rule##*/}
+    if [[ -f $CLAUDE_DIR/rules/$rule ]]; then ok "$rule"
+    else problem "$rule is not in $CLAUDE_DIR/rules"; fi
+  done
+
   step "Logins"
   if have claude && claude auth status >/dev/null 2>&1 </dev/null; then ok "claude"; else note "not logged in: run claude"; fi
   if have gh && gh auth status >/dev/null 2>&1 </dev/null; then ok "gh"; else note "not logged in, or gh is missing: gh auth login"; fi
@@ -58,6 +72,7 @@ doctor() {
     if [[ -z $version ]] || version_lt "$version" "$cli"; then
       problem "Spec Kit files are from ${version:-an unknown version}, older than specify $cli"
     else ok "Spec Kit $version"; fi
+    resolve_version COMPANION_VERSION "$COMPANION_REPO" speckit-ext-v
     while read -r kind id want tool; do check_part "$kind" "$id" "$want" "$tool"; done <<P
 extension companion $COMPANION_VERSION yes
 extension integrated-tdd $TDD_VERSION yes
@@ -65,9 +80,16 @@ preset integrated-tdd $TDD_VERSION yes
 extension grill-specify $GRILL_VERSION
 P
   fi
+  for rule in "$ROOT"/user/rules/*.md; do
+    rule=${rule##*/}
+    if [[ -f .claude/rules/$rule ]]; then ok ".claude/rules/$rule"
+    else note "no $rule in .claude/rules"; fi
+  done
+  if grep -qs claude-quality "$(git rev-parse --git-path hooks/pre-commit 2>/dev/null)"; then
+    ok "git pre-commit hook"
+  else note "commits are not checked: no claude-quality pre-commit hook"; fi
   if [[ -f .claude/settings.json ]]; then
     clean=$(dedupe_hooks .claude/settings.json) || { problem ".claude/settings.json is not valid JSON"; clean=""; }
-    resolve_version COMPANION_VERSION "$COMPANION_REPO" speckit-ext-v
     if [[ -n $clean ]]; then
       if [[ $(count_hooks <<<"$clean") == "$(count_hooks .claude/settings.json)" ]]; then ok "no duplicate hooks"
       else problem "duplicate hooks in .claude/settings.json"; fi

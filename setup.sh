@@ -14,6 +14,7 @@
 #   lib/common.sh    helpers: output, dry run, JSON merging, version checks
 #   lib/machine.sh   setup_machine: tools, user settings, plugins, skills, VS Code
 #   lib/project.sh   setup_project: Spec Kit, extensions, review plugins, .gitignore
+#   lib/quality.sh   setup_quality: lint configs, rules, git pre-commit hook
 #   lib/doctor.sh    doctor: the read-only report
 #
 # It can run from a checkout or be piped from curl (see bootstrap). Running it again
@@ -33,13 +34,15 @@ Commands:
   machine    set up this computer; once per computer, applies to every project
              (tools, user settings, plugins, skills, VS Code extensions)
   project    set up the folder DIR; once per project
-             (Spec Kit, extensions, review plugins, .gitignore)
+             (Spec Kit, extensions, review plugins, lint setup, .gitignore)
   doctor     report problems in both; changes nothing
 
 DIR defaults to the current folder.
 
 Options:
   --with grill   also install the grill-specify extension
+  --with node    set up ESLint although there is no package.json yet
+  --with python  set up Ruff although there are no Python files yet
   --no-reviews   leave out the SonarQube and Strata review plugins
   --upgrade      update older installed parts (see versions.env)
   --force        continue although .claude or .specify has uncommitted changes
@@ -89,7 +92,7 @@ main() {
   # The folder of this checkout. readlink lets setup.sh be started through a symlink.
   ROOT=$(cd "$(dirname "$(readlink -f "$src")")" && pwd)
   # Options are empty when off and 1 when on. The lib files read them as globals.
-  DRY_RUN='' ASSUME_YES='' UPGRADE='' FORCE='' WITH_GRILL='' REVIEWS=1
+  DRY_RUN='' ASSUME_YES='' UPGRADE='' FORCE='' WITH_GRILL='' WITH_NODE='' WITH_PYTHON='' REVIEWS=1
 
   # An optional command comes first. Without one, "all" does the machine and the project.
   case ${1:-} in machine | project | doctor) command=$1; shift ;; esac
@@ -98,8 +101,13 @@ main() {
     arg=$1; shift
     case $arg in
       --with)
-        [[ ${1:-} == grill ]] || { echo "error: --with accepts: grill" >&2; exit 2; }
-        WITH_GRILL=1; shift ;;
+        case ${1:-} in
+          grill) WITH_GRILL=1 ;;
+          node) WITH_NODE=1 ;;
+          python) WITH_PYTHON=1 ;;
+          *) echo "error: --with accepts: grill, node, python" >&2; exit 2 ;;
+        esac
+        shift ;;
       --no-reviews) REVIEWS='' ;;
       --upgrade) UPGRADE=1 ;;
       --force) FORCE=1 ;;
@@ -115,14 +123,14 @@ main() {
   dir=${dir:-.}
   [[ $command == machine || -d $dir ]] || { echo "error: no such folder: $dir" >&2; exit 2; }
 
-  export DRY_RUN ASSUME_YES UPGRADE FORCE WITH_GRILL REVIEWS ROOT
+  export DRY_RUN ASSUME_YES UPGRADE FORCE WITH_GRILL WITH_NODE WITH_PYTHON REVIEWS ROOT
   # NO_COLOR keeps escape codes out of output that the lib files parse. uv, claude and
   # specify are installed in ~/.local/bin, which a new machine may not have on PATH.
   export NO_COLOR=1 PATH="$HOME/.local/bin:$PATH"
   # shellcheck source=versions.env
   source "$ROOT/versions.env"
   local lib
-  for lib in common machine project doctor; do
+  for lib in common machine project quality doctor; do
     # shellcheck source=/dev/null
     source "$ROOT/lib/$lib.sh"
   done
