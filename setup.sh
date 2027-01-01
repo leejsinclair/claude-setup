@@ -2,6 +2,12 @@
 #
 # Set up Claude Code on this machine, and Spec Kit in a project.
 #
+# Setup has two halves:
+#   machine   once per computer. Changes your home folder: tools, user settings,
+#             plugins, skills and VS Code extensions. Applies to every project.
+#   project   once per project. Changes one folder: Spec Kit, its extensions, the
+#             review plugins and .gitignore. Needs the tools that machine installs.
+#
 # This file only reads the arguments and starts the right command. The work is in:
 #   versions.env     pinned versions of Spec Kit, its extensions and the skills
 #                    (uv, Claude Code and the plugins install at their latest version)
@@ -23,10 +29,12 @@ usage() {
 Usage: setup.sh [COMMAND] [DIR] [OPTIONS]
 
 Commands:
-  (none)     set up this machine, then the project in DIR
-  machine    set up this machine only
-  project    set up the project in DIR only
-  doctor     report problems; changes nothing
+  (none)     machine, then project
+  machine    set up this computer; once per computer, applies to every project
+             (tools, user settings, plugins, skills, VS Code extensions)
+  project    set up the folder DIR; once per project
+             (Spec Kit, extensions, review plugins, .gitignore)
+  doctor     report problems in both; changes nothing
 
 DIR defaults to the current folder.
 

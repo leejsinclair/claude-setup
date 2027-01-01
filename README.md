@@ -20,6 +20,19 @@ From a checkout:
 ./setup.sh doctor [DIR]     # report problems, change nothing
 ```
 
+### Machine or project?
+
+Setup has two halves. Running `setup.sh` without a command does both, machine first.
+
+| | `machine` | `project` |
+|---|---|---|
+| Sets up | This computer, for your user | One project folder |
+| Run it | Once per computer | Once per project |
+| Changes | Your home folder and installed tools | Files in that folder, which you then commit |
+
+`project` needs the tools that `machine` installs, so on a new computer run `machine`
+first, or both together. [What you get](#what-you-get) lists what each one installs.
+
 | Option | Effect |
 |---|---|
 | `--with grill` | Also install [grill-specify](https://github.com/leejsinclair/speckit-grill-specify) |
