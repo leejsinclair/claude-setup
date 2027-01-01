@@ -36,8 +36,10 @@ doctor() {
   for tool in lizard ruff claude-quality; do
     if have "$tool"; then ok "$tool"; else problem "$tool is missing"; fi
   done
-  if have jscpd; then ok "jscpd"; elif have npm; then problem "jscpd is missing"
-  else note "jscpd needs Node.js: the duplication check is off"; fi
+  for tool in jscpd markdownlint-cli2; do
+    if have "$tool"; then ok "$tool"; elif have npm; then problem "$tool is missing"
+    else note "$tool needs Node.js: its check is off"; fi
+  done
 
   step "Rules"
   for rule in "$ROOT"/user/rules/*.md; do

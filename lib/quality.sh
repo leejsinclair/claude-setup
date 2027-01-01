@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Code quality in a project: lint configs for Node and Python, the rules in user/rules and
+# Code quality in a project: lint configs for Markdown, Node and Python, the rules in user/rules and
 # the git pre-commit hook. A config the project already has is never changed.
 
 is_node() { [[ -n $WITH_NODE || -f package.json ]]; }
@@ -164,6 +164,34 @@ setup_python() {
 
 # --- Every project
 
+has_markdown_lint_config() {
+  compgen -G '.markdownlint-cli2.*' >/dev/null || compgen -G '.markdownlint.*' >/dev/null
+}
+
+markdown_config() {
+  cat <<'C'
+# Markdown lint. Rules: https://github.com/DavidAnson/markdownlint/blob/main/doc/Rules.md
+config:
+  MD013: false # line length
+  MD024:
+    siblings_only: true # the same sub-heading may appear under different headings
+  MD041: false # some files start with front matter and no title
+  MD060: false # table column padding
+gitignore: true
+# Spec Kit writes these from its own templates.
+ignores:
+  - ".claude/**"
+  - ".specify/**"
+  - "specs/**"
+  - "**/node_modules/**"
+C
+}
+
+setup_markdown() {
+  if has_markdown_lint_config; then ok "existing Markdown lint config"; return; fi
+  create .markdownlint-cli2.yaml markdown_config
+}
+
 project_rules() {
   local source file
   for source in "$ROOT"/user/rules/*.md; do
@@ -202,6 +230,7 @@ setup_quality() {
   local failed=0
   if is_node; then setup_node || failed=1; fi
   if is_python; then setup_python || failed=1; fi
+  setup_markdown
   project_rules
   install_git_hook
   return "$failed"

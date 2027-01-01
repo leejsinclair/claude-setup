@@ -166,6 +166,7 @@ check "quality: installs ESLint, its security plugin and TypeScript" \
   grep -q 'install -D eslint@.*eslint-plugin-security.*typescript-eslint.*typescript@' "$T/node/npm.log"
 check "quality: writes the configs and a lint script" bash -c \
   'cd "$1" && grep -q security eslint.config.mjs && jq -e .scripts.lint package.json && [[ -f tsconfig.json && ! -e ruff.toml ]]' _ "$T/node"
+check "quality: writes a Markdown lint config" grep -q MD013 "$T/node/.markdownlint-cli2.yaml"
 check "quality: ignores node_modules" git -C "$T/node" check-ignore -q node_modules/x
 check "quality: adds the rules and an executable git hook" bash -c \
   '[[ -f $1/.claude/rules/coding-standards.md && -f $1/.claude/rules/documentation.md && -x $1/.git/hooks/pre-commit ]]' _ "$T/node"
@@ -181,10 +182,11 @@ git -C "$T/own" init -q
 echo '{}' >"$T/own/package.json"
 echo 'export default []' >"$T/own/eslint.config.js"
 printf '[tool.ruff]\n' >"$T/own/pyproject.toml"
+echo '{}' >"$T/own/.markdownlint.json"
 echo 'mine' >"$T/own/.git/hooks/pre-commit"
 check "quality: setup with existing configs succeeds" project "$T/own"
 check "quality: and leaves them and the git hook alone" bash -c \
-  'cd "$1" && [[ ! -e npm.log && ! -e ruff.toml && ! -e eslint.config.mjs && $(<.git/hooks/pre-commit) == mine ]]' _ "$T/own"
+  'cd "$1" && [[ ! -e npm.log && ! -e ruff.toml && ! -e eslint.config.mjs && ! -e .markdownlint-cli2.yaml && $(<.git/hooks/pre-commit) == mine ]]' _ "$T/own"
 
 # --- repository
 check "user settings hold no machine-specific parts" jq -e 'has("autoMode") or has("env") or has("extraKnownMarketplaces") | not' "$ROOT/user/settings.json"

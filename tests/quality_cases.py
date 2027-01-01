@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cases for plugin/hooks/quality.py, with stand-ins for ESLint, Ruff, lizard and jscpd."""
+"""Cases for plugin/hooks/quality.py, with stand-ins for the linters, lizard and jscpd."""
 import json
 import os
 import subprocess
@@ -20,6 +20,17 @@ RUFF = """
 import json, sys
 print(json.dumps([{"code": "X1", "message": "bad", "location": {"row": n}}
                   for n, line in enumerate(sys.stdin.read().splitlines(), 1) if "BAD" in line]))
+"""
+# Like markdownlint-cli2: findings on stderr, and a file named "skip.md" is ignored.
+MARKDOWNLINT = """
+import sys
+if sys.argv[-1] != "-":
+    print("Linting: 0 files" if sys.argv[-1] == "skip.md" else "Linting: 1 file")
+    sys.exit()
+found = [n for n, line in enumerate(sys.stdin.read().splitlines(), 1) if "BAD" in line]
+for n in found:
+    print(f"stdin:{n}:1 error MD999/bad Bad thing", file=sys.stderr)
+sys.exit(1 if found else 0)
 """
 # A line "# CCN name 20" is a function over the limit.
 LIZARD = """
@@ -50,7 +61,8 @@ class Quality(unittest.TestCase):
         self.tmp = os.path.join(folder.name, "tmp")
         for path in (self.root, self.bin, self.tmp):
             os.mkdir(path)
-        for name, code in (("ruff", RUFF), ("lizard", LIZARD), ("jscpd", JSCPD)):
+        for name, code in (("ruff", RUFF), ("lizard", LIZARD), ("jscpd", JSCPD),
+                           ("markdownlint-cli2", MARKDOWNLINT)):
             self.stub(os.path.join(self.bin, name), code)
         self.git("init", "-q", "-b", "main")
 
@@ -103,6 +115,18 @@ class Quality(unittest.TestCase):
         self.stub(f"{self.root}/node_modules/.bin/eslint", ESLINT)
         self.assertEqual(self.edit("a.py").returncode, 0)
         self.assertEqual(self.edit("a.ts").returncode, 0)
+
+    def test_markdown_lint(self):
+        self.write("a.md", "BAD\n")
+        self.assertEqual(self.edit("a.md").returncode, 0)  # no config yet
+        self.write(".markdownlint-cli2.yaml", "")
+        self.write("skip.md", "BAD\n")
+        self.assertEqual(self.edit("skip.md").returncode, 0)
+        done = self.edit("a.md")
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("a.md:1: MD999: Bad thing", done.stderr)
+        self.commit()
+        self.assertEqual(self.edit("a.md").returncode, 0)  # already in HEAD
 
     def test_eslint_of_a_package_in_a_workspace(self):
         self.stub(f"{self.root}/node_modules/.bin/eslint", ESLINT)

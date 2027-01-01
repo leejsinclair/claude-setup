@@ -98,13 +98,19 @@ install_rules() {
   return "$failed"
 }
 
+# ensure_npm_tool COMMAND PACKAGE VERSION
+ensure_npm_tool() {
+  if have "$1" && [[ -z $UPGRADE ]]; then ok "$1"
+  elif have npm; then run "install $1 $3" npm install -g "$2@$3"
+  else warn "npm not found: $1 stays off until you install Node.js and run this again"
+  fi
+}
+
 install_quality_tools() {
   ensure_uv_tool lizard "$LIZARD_VERSION" || return 1
   ensure_uv_tool ruff "$RUFF_VERSION" || return 1
-  if have jscpd && [[ -z $UPGRADE ]]; then ok "jscpd"
-  elif have npm; then run "install jscpd $JSCPD_VERSION" npm install -g "jscpd@$JSCPD_VERSION" || return 1
-  else warn "npm not found: the duplication check stays off until you install Node.js and run this again"
-  fi
+  ensure_npm_tool jscpd jscpd "$JSCPD_VERSION" || return 1
+  ensure_npm_tool markdownlint-cli2 markdownlint-cli2 "$MARKDOWNLINT_VERSION" || return 1
   # The git pre-commit hook of each project calls this.
   install_copy "$ROOT/plugin/hooks/quality.py" "$HOME/.local/bin/claude-quality" 755
 }
