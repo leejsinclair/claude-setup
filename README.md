@@ -144,6 +144,37 @@ skills. Everything else is installed from the repository that maintains it.
 
 ### What happens while Claude works
 
+```mermaid
+sequenceDiagram
+  actor You
+  participant Claude
+  participant Checks
+
+  You->>Claude: Prompt
+  Note over Claude,Checks: Companion records the start
+
+  loop While Claude works
+    alt Shell command
+      Claude->>Checks: pkill guard, before it runs
+      Checks-->>Claude: Allowed, or refused
+    else File edit
+      Claude->>Checks: TDD gate, before the edit
+      Checks-->>Claude: Allowed, or refused
+      Claude->>Checks: Mermaid check, after the edit
+      Checks-->>Claude: Syntax errors, if any
+    end
+  end
+
+  Note over Claude,Checks: Companion records the finish
+  Claude->>Checks: SonarQube review (Claude waits)
+  Checks-->>Claude: Serious issues to fix, if any
+  Claude-)Checks: Strata review (background)
+  Claude->>You: Your turn
+  Checks--)Claude: Strata hints later, if any
+```
+
+The three end-of-turn steps start together; the diagram lists them one by one.
+
 | When | What runs | Can it stop Claude? |
 |---|---|---|
 | You send a prompt | Companion | No, it records that a step started |
