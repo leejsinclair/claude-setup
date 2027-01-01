@@ -70,6 +70,20 @@ if you use SonarQube.
   the review when their server is not running. Setting up those servers is described in
   their own repositories.
 
+### On a less powerful PC
+
+SonarQube and a Strata model need a fair amount of memory. Neither review ever blocks
+Claude because its server is missing: the review is skipped with a notice.
+
+| To | Do this |
+|---|---|
+| Leave the review plugins out | Add `--no-reviews` |
+| Turn one off after installing it | Set `SONAR_REVIEW_DISABLE=1` or `STRATA_REVIEW_DISABLE=1` |
+| Wait less for a slow SonarQube | Set `SONAR_REVIEW_MAX_WAIT` in seconds (default 240) |
+
+The plugins are installed per PC, so leaving them out here does not affect your other
+machines.
+
 ### The `lee-toolkit` plugin
 
 To install only the plugin: `/plugin install lee-toolkit --marketplace leejsinclair/claude-setup`
