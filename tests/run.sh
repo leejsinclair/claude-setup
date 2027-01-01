@@ -8,6 +8,8 @@ T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 export HOME="$T/home" NO_COLOR=1
 unset CLAUDE_CONFIG_DIR
+# Fixed versions, so that nothing is looked up over the network.
+export SPECKIT_VERSION=1.5.1 COMPANION_VERSION=0.45.0
 mkdir -p "$HOME" "$T/bin"
 export PATH="$T/bin:$PATH"
 git config --global user.email test@example.com
@@ -33,6 +35,13 @@ check "merge: existing values win, missing ones are added" \
 echo '{"a":1}' >"$T/keep"
 write_json "$T/keep" <<<'not json' 2>/dev/null
 check "write_json: bad input leaves the file alone" jq -e '.a == 1' "$T/keep"
+
+# --- latest version
+git init -q "$T/tags"
+git -C "$T/tags" commit -q --allow-empty -m x
+for t in v0.9.0 v0.10.0 v0.11.0-rc1 ext-v2.0.0; do git -C "$T/tags" tag "$t"; done
+check "latest: highest release, by version order, for that prefix" [ "$(latest_version "$T/tags" v)" = 0.10.0 ]
+check "latest: nothing when the repository cannot be read" [ -z "$(latest_version "$T/missing" v)" ]
 
 # --- duplicate hooks
 cat >"$T/dup" <<'J'

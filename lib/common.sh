@@ -33,6 +33,22 @@ confirm() {
 # version_lt A B: true when A is older than B.
 version_lt() { [[ $1 != "$2" && $(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n1) == "$1" ]]; }
 
+# latest_version REPO PREFIX: highest X.Y.Z among the tags named PREFIXX.Y.Z, or nothing.
+# Pre-releases do not match. git is used because the GitHub API limits anonymous calls.
+latest_version() {
+  git ls-remote --tags --refs "$1" "$2*" 2>/dev/null </dev/null |
+    sed -n "s|.*refs/tags/$2\([0-9]*\.[0-9]*\.[0-9]*\)$|\1|p" | sort -V | tail -n1 || true
+}
+
+# resolve_version NAME REPO PREFIX: replace "latest" in the variable NAME with a version.
+# It is left empty when the repository cannot be reached.
+resolve_version() {
+  local -n wanted=$1
+  [[ $wanted == latest ]] || return 0
+  wanted=$(latest_version "$2" "$3")
+  [[ -n $wanted ]] || warn "could not look up the latest version in $2"
+}
+
 # write_json FILE: replace FILE with stdin, keeping the old file if stdin is not JSON.
 write_json() {
   local tmp; tmp=$(mktemp "$1.XXXXXX")

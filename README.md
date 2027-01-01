@@ -39,7 +39,7 @@ first, or both together. [What you get](#what-you-get) lists what each one insta
 |---|---|
 | `--with grill` | Also install [grill-specify](https://github.com/leejsinclair/speckit-grill-specify) |
 | `--no-reviews` | Leave out the SonarQube and Strata review plugins |
-| `--upgrade` | Move older parts to the versions in `versions.env` |
+| `--upgrade` | Update older parts: Spec Kit and Companion to their latest release, the rest to `versions.env` |
 | `--force` | Continue although `.claude` or `.specify` has uncommitted changes |
 | `--dry-run` | Show what would change |
 | `--yes` | Install system packages without asking |
@@ -55,7 +55,7 @@ if you use SonarQube.
 
 - git, curl, jq, python3 and unzip if missing, with `apt` (Debian, Ubuntu) or `pacman`
   (Arch). On other distributions, the script lists what to install.
-- uv, Claude Code and the `specify` CLI
+- uv, Claude Code and the `specify` CLI, each at its latest release
 - defaults from `user/settings.json`; values already on the machine win, and the old file
   is backed up
 - plugins: `lee-toolkit` (this repo), [micro-kanban](https://github.com/leejsinclair/speckit-mod-micro-kanban), `frontend-design`
@@ -64,8 +64,8 @@ if you use SonarQube.
 
 ### Project
 
-- Spec Kit for Claude Code
-- [SpecKit Companion](https://github.com/alfredoperez/speckit-companion)
+- Spec Kit for Claude Code, from the installed `specify`
+- [SpecKit Companion](https://github.com/alfredoperez/speckit-companion), latest release
 - [Integrated TDD](https://github.com/leejsinclair/speckit-tdd-integrated), as extension and preset
 - [sonar-review](https://github.com/leejsinclair/sonarhook) and
   [strata-review](https://github.com/leejsinclair/strata-setup), for you only. They skip
@@ -100,7 +100,7 @@ To install only the plugin: `/plugin install lee-toolkit --marketplace leejsincl
 
 ```mermaid
 flowchart LR
-  repo["claude-setup<br/>script, pinned versions,<br/>settings, lee-toolkit"]
+  repo["claude-setup<br/>script, versions to use,<br/>settings, lee-toolkit"]
   other["Other repositories<br/>Spec Kit, extensions,<br/>review plugins, skills"]
   home["Your home folder<br/>applies to every project"]
   proj["A project folder<br/>.claude and .specify, committed"]
@@ -129,10 +129,14 @@ skills. Everything else is installed from the repository that maintains it.
 
 ### How the script behaves
 
-- **Versions are pinned for Spec Kit, its extensions and the third-party skills.** The
-  same command gives the same result later, and upgrading is a deliberate change to
-  `versions.env`. uv, Claude Code and the plugins are not pinned: they install at their
-  latest version.
+- **Spec Kit and Companion follow their latest release.** They release several times a
+  month, so pins here would need constant updates. If a release breaks something, hold the
+  version back for one run: `SPECKIT_VERSION=1.5.1 ./setup.sh` (or `COMPANION_VERSION`).
+  This does not downgrade what is already installed. When the latest version can't be
+  looked up, for example offline, what is installed stays and the script says so.
+- **Integrated TDD, grill-specify and the third-party skills are pinned** in
+  `versions.env`, so changing them is deliberate. uv, Claude Code and the plugins are not
+  pinned: they install at their latest version.
 - **Older parts are reported, not upgraded,** unless you add `--upgrade`. An upgrade
   rewrites files in the project, so you choose when.
 - **It stops if `.claude` or `.specify` has uncommitted changes, and never commits.** Its
@@ -229,7 +233,7 @@ To turn the guard off, start Claude with `COMMAND_GUARD_DISABLE=1`.
 | A hook or skill for every project | `plugin/` here. Raise the version in `plugin.json`, push, then run `claude plugin marketplace update claude-setup` and `claude plugin update lee-toolkit@claude-setup` |
 | A hook or skill for one project | That project's `.claude/`, committed there |
 | The generated `speckit-*` skills | Committed in each project; never edit or copy them here |
-| A new version of an extension | `versions.env`, then `./setup.sh project DIR --upgrade` |
+| A new version of Integrated TDD or grill-specify | `versions.env`, then `./setup.sh project DIR --upgrade` |
 | Your own settings | `user/settings.json` |
 | Secrets | Never here. Use each project's `.env` |
 

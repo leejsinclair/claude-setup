@@ -2,16 +2,19 @@
 # Read-only report. Exits 1 when something needs attention.
 
 doctor() {
-  local problems=0 tool version clean kind id want
+  local problems=0 tool version cli clean kind id want
   problem() { printf '  problem  %s\n' "$*"; problems=$((problems + 1)); }
   note() { printf '  note     %s\n' "$*"; }
 
   # check_part KIND ID VERSION REQUIRED
+  # Being behind Companion's latest release is only a note, as that happens often.
   check_part() {
     version=$(installed_version "$1" "$2")
     if [[ -z $version ]]; then
       [[ -z $4 ]] || problem "$1 $2 is not installed"
-    elif version_lt "$version" "$3"; then problem "$1 $2 $version is older than $3"
+    elif version_lt "$version" "$3"; then
+      if [[ $2 == companion ]]; then note "$1 $2 $version is older than $3; --upgrade updates it"
+      else problem "$1 $2 $version is older than $3"; fi
     else ok "$1 $2 $version"; fi
   }
 
@@ -22,8 +25,11 @@ doctor() {
   have jq || return 1
   have npx || note "Node.js is missing: the Mermaid check is off"
   if have specify; then
+    resolve_version SPECKIT_VERSION "$SPECKIT_REPO" v
     version=$(specify_version)
-    if version_lt "$version" "$SPECKIT_VERSION"; then problem "specify $version is older than $SPECKIT_VERSION"; fi
+    if version_lt "$version" "$SPECKIT_VERSION"; then
+      note "specify $version is older than $SPECKIT_VERSION; --upgrade updates it"
+    fi
   fi
 
   step "Logins"
@@ -48,8 +54,9 @@ doctor() {
     note "Spec Kit is not set up here"
   elif have specify; then
     version=$(jq -r '.speckit_version // empty' .specify/init-options.json 2>/dev/null || true)
-    if [[ -z $version ]] || version_lt "$version" "$SPECKIT_VERSION"; then
-      problem "Spec Kit files are from ${version:-an unknown version}, older than $SPECKIT_VERSION"
+    cli=$(specify_version)
+    if [[ -z $version ]] || version_lt "$version" "$cli"; then
+      problem "Spec Kit files are from ${version:-an unknown version}, older than specify $cli"
     else ok "Spec Kit $version"; fi
     while read -r kind id want tool; do check_part "$kind" "$id" "$want" "$tool"; done <<P
 extension companion $COMPANION_VERSION yes
@@ -60,6 +67,7 @@ P
   fi
   if [[ -f .claude/settings.json ]]; then
     clean=$(dedupe_hooks .claude/settings.json) || { problem ".claude/settings.json is not valid JSON"; clean=""; }
+    resolve_version COMPANION_VERSION "$COMPANION_REPO" speckit-ext-v
     if [[ -n $clean ]]; then
       if [[ $(count_hooks <<<"$clean") == "$(count_hooks .claude/settings.json)" ]]; then ok "no duplicate hooks"
       else problem "duplicate hooks in .claude/settings.json"; fi

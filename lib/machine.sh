@@ -43,9 +43,11 @@ install_tools() {
   if have uv; then ok "uv"; else run "install uv" run_installer https://astral.sh/uv/install.sh sh; fi
   if have claude; then ok "Claude Code"; else run "install Claude Code" run_installer https://claude.ai/install.sh bash; fi
 
-  local from="git+https://github.com/github/spec-kit.git@v$SPECKIT_VERSION"
+  resolve_version SPECKIT_VERSION "$SPECKIT_REPO" v
+  local from="git+$SPECKIT_REPO@v$SPECKIT_VERSION"
   current=$(specify_version || true)
   if [[ -z $current ]]; then
+    [[ -n $SPECKIT_VERSION || -n $DRY_RUN ]] || die "specify is not installed, and its latest version is unknown"
     run "install specify $SPECKIT_VERSION" uv tool install specify-cli --from "$from"
   elif version_lt "$current" "$SPECKIT_VERSION"; then
     if [[ -n $UPGRADE ]]; then

@@ -9,7 +9,7 @@
 #             review plugins and .gitignore. Needs the tools that machine installs.
 #
 # This file only reads the arguments and starts the right command. The work is in:
-#   versions.env     pinned versions of Spec Kit, its extensions and the skills
+#   versions.env     which versions of Spec Kit, its extensions and the skills to use
 #                    (uv, Claude Code and the plugins install at their latest version)
 #   lib/common.sh    helpers: output, dry run, JSON merging, version checks
 #   lib/machine.sh   setup_machine: tools, user settings, plugins, skills, VS Code
@@ -41,7 +41,7 @@ DIR defaults to the current folder.
 Options:
   --with grill   also install the grill-specify extension
   --no-reviews   leave out the SonarQube and Strata review plugins
-  --upgrade      move older installed parts to the versions in versions.env
+  --upgrade      update older installed parts (see versions.env)
   --force        continue although .claude or .specify has uncommitted changes
   --dry-run      show what would change, and change nothing
   --yes          do not ask before installing system packages
